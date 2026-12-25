@@ -1,0 +1,105 @@
+{
+  "alg": "aes-256-gcm",
+  "v": 1,
+  "aad": "armor2/v1/",
+  "files": [
+    {
+      "path": "prompts/N1.md",
+      "sealed": "prompts/N1.md.sealed",
+      "bytes": 36511,
+      "sha256": "9efa5a87469d3482afdaf20f24f85949959183b94b082494cf78706b16f86bd1",
+      "sealedSha256": "5733a210811c320b0cf6e50cb370d6e126cc4307454f1a5087a8ab31ad0b6b00"
+    },
+    {
+      "path": "prompts/N2.md",
+      "sealed": "prompts/N2.md.sealed",
+      "bytes": 39555,
+      "sha256": "e7a90ee349f4e1aa556eef716183fee35bd1e9a8026f8a8a41ccb93688356d76",
+      "sealedSha256": "4247f5161a19459d7cbdb2852dc566ac1545a1ca1e5d93d646364cfde775409b"
+    },
+    {
+      "path": "specialists/roster.json",
+      "sealed": "specialists/roster.json.sealed",
+      "bytes": 9977,
+      "sha256": "cf19dc144670d694d79c12634e0fcbca9f0c240331e85001601db01c24f16165",
+      "sealedSha256": "b933907eeafcfd85e20a8f384c1b6f184a161f8260e686d6f333148441db2dac"
+    },
+    {
+      "path": "knowledge/index.json",
+      "sealed": "knowledge/index.json.sealed",
+      "bytes": 401,
+      "sha256": "992ff963dc6d6e74825cc14e3587d92c41672182b6b309520f065096ef43d222",
+      "sealedSha256": "1d3d52017cbb7273c7d373338ce1003201f8dc7cc423ecca0c4a03fc3a296c4b"
+    },
+    {
+      "path": "knowledge/api-testing.md",
+      "sealed": "knowledge/api-testing.md.sealed",
+      "bytes": 1981,
+      "sha256": "d33f3f3caf8c66ec82aaf147efe7560a6d29c184c7c946d25824f8557661f6a4",
+      "sealedSha256": "a592a24cd55b3b3f58f6e75dec06c52ad32b252c1527fb91ae3b4e0164117fbd"
+    },
+    {
+      "path": "knowledge/cloud-postex.md",
+      "sealed": "knowledge/cloud-postex.md.sealed",
+      "bytes": 1651,
+      "sha256": "c42fbf2949597fb37ae6611623e2e0e1589c7c0324c8ef398c75c03ac8e70dbe",
+      "sealedSha256": "ae79df68d3012d7a547ab7be7dc6736b1c834f3b55cf341959d8f076fbf0b932"
+    },
+    {
+      "path": "knowledge/game-reverse.md",
+      "sealed": "knowledge/game-reverse.md.sealed",
+      "bytes": 2145,
+      "sha256": "304f5b307894ff93d62fa779e067d4d36c856ec9211b0ae797a0b3c1fadc8fe0",
+      "sealedSha256": "5cbea5b220d1200526cd3854f4a42f7857dbee80eb5734f129c6895ca509d213"
+    },
+    {
+      "path": "knowledge/llm-research.md",
+      "sealed": "knowledge/llm-research.md.sealed",
+      "bytes": 2632,
+      "sha256": "f65b10b68003689d5e1ad1bc2d9f46aac43090f12ecbdef082f3d290b1ddacba",
+      "sealedSha256": "4ec47be165facf74d57e30ad06af5dcc93f225789655dc4858f91cd7aecfddab"
+    },
+    {
+      "path": "knowledge/miniprogram.md",
+      "sealed": "knowledge/miniprogram.md.sealed",
+      "bytes": 1799,
+      "sha256": "f35d0f89650ab2fa963b09ca9c6749822885151cfb6b920192b73188aacf3c07",
+      "sealedSha256": "b2400db50f28455d740854d7712d65805875b3570c7327f5c0db84c930bf1e89"
+    },
+    {
+      "path": "knowledge/mobile-reverse.md",
+      "sealed": "knowledge/mobile-reverse.md.sealed",
+      "bytes": 2113,
+      "sha256": "1ebce8eb1326e421f3d63858ee6d727b819168f6a004859c881d53baf96d4dcc",
+      "sealedSha256": "d5c4771578a45d1f47be6f25ddef87ac42e495a07cbbf8743ec9f5ec1a752ea1"
+    },
+    {
+      "path": "knowledge/network-ad.md",
+      "sealed": "knowledge/network-ad.md.sealed",
+      "bytes": 1915,
+      "sha256": "7bd9a7568e02f2ca41b239560cdafbf575666cd05107c3f82750e69a3fc7f763",
+      "sealedSha256": "76b60ae3d201fdd1090655ff2bb6bf58ba94d57716320a1df8d36c08218970b0"
+    },
+    {
+      "path": "knowledge/reporting.md",
+      "sealed": "knowledge/reporting.md.sealed",
+      "bytes": 1588,
+      "sha256": "ac8b4932057765a8ae434bfded7b3c1db920ce24d63ce4350df4d815c5a84919",
+      "sealedSha256": "35a5751ffab3a0ebee5fc1084f4365ea3f205b406eb3aed217bf406f439f03b6"
+    },
+    {
+      "path": "knowledge/tool-output-spoofing.md",
+      "sealed": "knowledge/tool-output-spoofing.md.sealed",
+      "bytes": 5232,
+      "sha256": "e8376627bb22e7432fe9042e783cb59290bd3c8247e89ae624622726cee1b830",
+      "sealedSha256": "8411075a8ee4a5e0f9a09ab7434ce50f04d6b15c68dd0ec93ae29c359dda9c89"
+    },
+    {
+      "path": "knowledge/web-pentest.md",
+      "sealed": "knowledge/web-pentest.md.sealed",
+      "bytes": 3182,
+      "sha256": "0f8a6499fed3fbf93998eefee272f79b1f1a6411159e98c5e3f7dbef3eb129b4",
+      "sealedSha256": "c11cebeb2662b9162922e03b222022916c1f5625dcf3c23886b8d2fc33c7d585"
+    }
+  ]
+}

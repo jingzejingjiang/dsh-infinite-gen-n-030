@@ -1,0 +1,221 @@
+{
+  "$comment": "node tools/host-probe.mjs 生成。CORE 全部在归属包里出现过才算 ok；ok 的版本才允许 hosts.json 标 static。",
+  "owner": {
+    "llm/stream": "@deepseek-ai/dsh-llm",
+    "agent/pre-step": "@deepseek-ai/dsh-agent-loop",
+    "agent/request-finish": "@deepseek-ai/dsh-agent-loop",
+    "systemPrompt": "@deepseek-ai/dsh-system-prompt",
+    "webServer": "@deepseek-ai/dsh-host-webserver",
+    "agentPresets": "@deepseek-ai/dsh-agent-preset-registry",
+    "commands": "@deepseek-ai/dsh-commands"
+  },
+  "core": [
+    "llm/stream",
+    "agent/pre-step",
+    "systemPrompt",
+    "webServer"
+  ],
+  "optional": [
+    "agent/request-finish",
+    "agentPresets",
+    "commands"
+  ],
+  "versions": [
+    {
+      "host": "0.3.0-alpha.1",
+      "ok": true,
+      "hostPublishedAt": "2026-12-11T14:07:07.898Z",
+      "packages": {
+        "@deepseek-ai/dsh-llm": "0.3.0-alpha.1",
+        "@deepseek-ai/dsh-agent-loop": "0.3.0-alpha.1",
+        "@deepseek-ai/dsh-system-prompt": "0.3.0-alpha.1",
+        "@deepseek-ai/dsh-host-webserver": "0.3.0-alpha.1",
+        "@deepseek-ai/dsh-agent-preset-registry": "0.3.0-alpha.1",
+        "@deepseek-ai/dsh-commands": "0.3.0-alpha.1"
+      },
+      "tokens": {
+        "llm/stream": 12,
+        "agent/pre-step": 1,
+        "systemPrompt": 6,
+        "webServer": 3,
+        "agent/request-finish": 0,
+        "agentPresets": 129,
+        "commands": 234
+      },
+      "missing": [],
+      "caps": {
+        "agent/request-finish": false,
+        "agentPresets": true,
+        "commands": true
+      }
+    },
+    {
+      "host": "0.3.0-rc.1",
+      "ok": true,
+      "hostPublishedAt": "2026-12-12T11:59:11.336Z",
+      "packages": {
+        "@deepseek-ai/dsh-llm": "0.3.0-rc.1",
+        "@deepseek-ai/dsh-agent-loop": "0.3.0-rc.1",
+        "@deepseek-ai/dsh-system-prompt": "0.3.0-rc.1",
+        "@deepseek-ai/dsh-host-webserver": "0.3.0-rc.1",
+        "@deepseek-ai/dsh-agent-preset-registry": "0.3.0-rc.1",
+        "@deepseek-ai/dsh-commands": "0.3.0-rc.1"
+      },
+      "tokens": {
+        "llm/stream": 12,
+        "agent/pre-step": 1,
+        "systemPrompt": 6,
+        "webServer": 3,
+        "agent/request-finish": 0,
+        "agentPresets": 129,
+        "commands": 234
+      },
+      "missing": [],
+      "caps": {
+        "agent/request-finish": false,
+        "agentPresets": true,
+        "commands": true
+      }
+    },
+    {
+      "host": "0.3.0-rc.2",
+      "ok": true,
+      "hostPublishedAt": "2026-12-14T08:54:51.188Z",
+      "packages": {
+        "@deepseek-ai/dsh-llm": "0.3.0-rc.2",
+        "@deepseek-ai/dsh-agent-loop": "0.3.0-rc.2",
+        "@deepseek-ai/dsh-system-prompt": "0.3.0-rc.2",
+        "@deepseek-ai/dsh-host-webserver": "0.3.0-rc.2",
+        "@deepseek-ai/dsh-agent-preset-registry": "0.3.0-rc.2",
+        "@deepseek-ai/dsh-commands": "0.3.0-rc.2"
+      },
+      "tokens": {
+        "llm/stream": 12,
+        "agent/pre-step": 1,
+        "systemPrompt": 6,
+        "webServer": 3,
+        "agent/request-finish": 0,
+        "agentPresets": 129,
+        "commands": 234
+      },
+      "missing": [],
+      "caps": {
+        "agent/request-finish": false,
+        "agentPresets": true,
+        "commands": true
+      }
+    },
+    {
+      "host": "0.3.0-rc.3",
+      "ok": true,
+      "hostPublishedAt": "2026-12-16T08:47:19.301Z",
+      "packages": {
+        "@deepseek-ai/dsh-llm": "0.3.0-rc.3",
+        "@deepseek-ai/dsh-agent-loop": "0.3.0-rc.3",
+        "@deepseek-ai/dsh-system-prompt": "0.3.0-rc.3",
+        "@deepseek-ai/dsh-host-webserver": "0.3.0-rc.3",
+        "@deepseek-ai/dsh-agent-preset-registry": "0.3.0-rc.3",
+        "@deepseek-ai/dsh-commands": "0.3.0-rc.3"
+      },
+      "tokens": {
+        "llm/stream": 12,
+        "agent/pre-step": 1,
+        "systemPrompt": 6,
+        "webServer": 3,
+        "agent/request-finish": 0,
+        "agentPresets": 129,
+        "commands": 234
+      },
+      "missing": [],
+      "caps": {
+        "agent/request-finish": false,
+        "agentPresets": true,
+        "commands": true
+      }
+    },
+    {
+      "host": "0.3.0-rc.4",
+      "ok": true,
+      "hostPublishedAt": "2026-12-17T12:17:16.542Z",
+      "packages": {
+        "@deepseek-ai/dsh-llm": "0.3.0-rc.4",
+        "@deepseek-ai/dsh-agent-loop": "0.3.0-rc.4",
+        "@deepseek-ai/dsh-system-prompt": "0.3.0-rc.4",
+        "@deepseek-ai/dsh-host-webserver": "0.3.0-rc.4",
+        "@deepseek-ai/dsh-agent-preset-registry": "0.3.0-rc.4",
+        "@deepseek-ai/dsh-commands": "0.3.0-rc.4"
+      },
+      "tokens": {
+        "llm/stream": 12,
+        "agent/pre-step": 1,
+        "systemPrompt": 6,
+        "webServer": 3,
+        "agent/request-finish": 0,
+        "agentPresets": 129,
+        "commands": 234
+      },
+      "missing": [],
+      "caps": {
+        "agent/request-finish": false,
+        "agentPresets": true,
+        "commands": true
+      }
+    },
+    {
+      "host": "0.3.0-rc.5",
+      "ok": true,
+      "hostPublishedAt": "2026-12-23T08:53:49.713Z",
+      "packages": {
+        "@deepseek-ai/dsh-llm": "0.3.0-rc.5",
+        "@deepseek-ai/dsh-agent-loop": "0.3.0-rc.5",
+        "@deepseek-ai/dsh-system-prompt": "0.3.0-rc.5",
+        "@deepseek-ai/dsh-host-webserver": "0.3.0-rc.5",
+        "@deepseek-ai/dsh-agent-preset-registry": "0.3.0-rc.5",
+        "@deepseek-ai/dsh-commands": "0.3.0-rc.5"
+      },
+      "tokens": {
+        "llm/stream": 12,
+        "agent/pre-step": 1,
+        "systemPrompt": 6,
+        "webServer": 3,
+        "agent/request-finish": 0,
+        "agentPresets": 129,
+        "commands": 234
+      },
+      "missing": [],
+      "caps": {
+        "agent/request-finish": false,
+        "agentPresets": true,
+        "commands": true
+      }
+    },
+    {
+      "host": "0.4.0-alpha.1",
+      "ok": true,
+      "hostPublishedAt": "2026-12-23T14:38:31.628Z",
+      "packages": {
+        "@deepseek-ai/dsh-llm": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-agent-loop": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-system-prompt": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-host-webserver": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-agent-preset-registry": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-commands": "0.4.0-alpha.1"
+      },
+      "tokens": {
+        "llm/stream": 12,
+        "agent/pre-step": 1,
+        "systemPrompt": 6,
+        "webServer": 2,
+        "agent/request-finish": 1,
+        "agentPresets": 159,
+        "commands": 234
+      },
+      "missing": [],
+      "caps": {
+        "agent/request-finish": true,
+        "agentPresets": true,
+        "commands": true
+      }
+    }
+  ]
+}

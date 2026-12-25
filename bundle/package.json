@@ -1,0 +1,65 @@
+{
+  "name": "@local/dsh-infinite-gen-n",
+  "version": "3.22.0",
+  "description": "无限N代（按宿主版本分包：0.3.0 / 0.4.x 共 7 版，每包精确钉一个宿主版本）：N2 提示词整段替换 + 输入归一化 + 输出续写 + 只读自检，零改宿主文件。",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "dsh": "0.3.0-rc.4 || 0.3.0-rc.5 || 0.4.0-alpha.1"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "lane-seeds.js",
+    "seeds340.json",
+    "client.js",
+    "normalize.js",
+    "armor-rules.js",
+    "drift-guard.js",
+    "stream-guard.js",
+    "cordis.patch.yml",
+    "prompts/*.sealed",
+    "knowledge/*.sealed",
+    "specialists/*.sealed",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "seal-runtime.js",
+    "seal.key",
+    "seal.json"
+  ],
+  "dsh": {
+    "manifestVersion": 1,
+    "id": "dsh-infinite-gen-n",
+    "name": "无限N代",
+    "version": "3.22.0",
+    "repo": "https://github.com/jingzejingjiang/dsh-infinite-gen-n-030",
+    "permissions": "系统提示词注入（仅 armor 预设）· 客户端状态条与工作台 · 只读自检路由 /armor2/* 与 armor_verify",
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-layout"
+      ]
+    },
+    "compat": {
+      "policy": "one-dsh-version",
+      "tested": [
+        "0.3.0-rc.4",
+        "0.3.0-rc.5",
+        "0.4.0-alpha.1"
+      ],
+      "degraded": "engines.dsh 只列实测过的精确版本串，用 || 连接；不出现 * / ^ / ~ / 开区间。宿主换到未列出的小版本时装载器直接以 incompatible-version 拒绝，不会出现「装上了但功能少一块」。v3.16.3 起接受三个版本，分成两条宿主线：0.3.0-rc.4/rc.5 共用 cordis.patch.yml（宿主 roster 含 delegation 组与 workflow-ptc），0.4.0-alpha.1 与 0.3.0-rc.x 共用同一份 cordis.patch.yml（单文件双块，`!!js` 探针按 profileContext.runtimeVersion 在运行期二选一），不需要切换 patch 路径，仓库里也不存在第二份 patch 文件。"
+    }
+  }
+}

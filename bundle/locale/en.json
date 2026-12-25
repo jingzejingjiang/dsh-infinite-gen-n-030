@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Infinite Gen-N 2.0",
+    "description": "Armor plugin for DSH 0.3.0 / 0.4.x (one package per host version, 7 in total): complete N2 prompt replacement, input normalization, output continuation, read-only self-check and armor workbench.",
+    "detail": "docs/DETAIL.md"
+  }
+}

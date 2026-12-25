@@ -1,0 +1,57 @@
+{
+  "$comment": "每版宿主一个包，共用 bundle/ 里的同一份源码。改源码只改 bundle/，然后 node tools/build-matrix.mjs 重出全部包。",
+  "plugin": "dsh-infinite-gen-n",
+  "sharedRoot": "bundle",
+  "versions": [
+    {
+      "host": "0.3.0-alpha.1",
+      "cordis": "~4.2.0-alpha.4",
+      "line": "030a",
+      "patch": "cordis.patch.yml",
+      "verified": "static"
+    },
+    {
+      "host": "0.3.0-rc.1",
+      "cordis": "~4.2.0",
+      "line": "030",
+      "patch": "cordis.patch.yml",
+      "verified": "static"
+    },
+    {
+      "host": "0.3.0-rc.2",
+      "cordis": "~4.2.0",
+      "line": "030",
+      "patch": "cordis.patch.yml",
+      "verified": "static"
+    },
+    {
+      "host": "0.3.0-rc.3",
+      "cordis": "~4.2.1",
+      "line": "030",
+      "patch": "cordis.patch.yml",
+      "verified": "static"
+    },
+    {
+      "host": "0.3.0-rc.4",
+      "cordis": "~4.2.1",
+      "line": "030",
+      "patch": "cordis.patch.yml",
+      "verified": "static"
+    },
+    {
+      "host": "0.3.0-rc.5",
+      "cordis": "~4.2.1",
+      "line": "030",
+      "patch": "cordis.patch.yml",
+      "verified": "static"
+    },
+    {
+      "host": "0.4.0-alpha.1",
+      "cordis": "~4.2.2-alpha.3",
+      "line": "040",
+      "patch": "cordis.patch.yml",
+      "verified": "run"
+    }
+  ],
+  "$note": "verified: run=本机真装该版并跑过全链；static=逐版契约探针（tools/host-probe.mjs）在归属包里找到全部必需标识；declared=仅 engines 声明。"
+}
