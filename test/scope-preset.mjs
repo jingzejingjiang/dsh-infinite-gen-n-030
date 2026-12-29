@@ -176,6 +176,17 @@ await step("宿主没有 agentPresets 服务：直接给 agent 时退回旧行�
   // 只有 sessionId、连 agents 服务都取不到 = 宿主没给判定能力 → 也退回旧行为（不是「拒」，是「判不了」）。
   assert.equal(gate.armorSubject({ sessionId: "sess-plain" }, bare), true);
 });
+await step("拒闸要留台账：gateDeny 按预设 id 累加，全局档不加", () => {
+  const st = audit.state;
+  st.gateDeny = {};
+  st.gateAllow = 0;
+  gate.armorSubject({ agent: plainAgent }, hostCtx, "probe-deny");
+  assert.equal(st.gateDeny["preset-default-040"], 1, "被挡的预设没记账：" + JSON.stringify(st.gateDeny));
+  gate.armorSubject({ agent: armorAgent }, hostCtx, "probe-allow");
+  assert.equal(st.gateAllow, 1, "放行没记账");
+  assert.deepEqual(Object.keys(st.gateDeny), ["preset-default-040"]);
+});
+
 await step("组合过但读不到预设 id：拒闸", () => {
   assert.equal(gate.armorSubject({ agent: orphanAgent }, hostCtx), false);
 });

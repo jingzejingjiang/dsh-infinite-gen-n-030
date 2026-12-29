@@ -648,7 +648,7 @@ test/                   # 42 judgement files (one judgement per file, see §12);
   wiring-home/          #   the temporary DSH_HOME fixture for purge-wiring.mjs, rebuilt on every run (gitignored);
                         #   it contains logs/armor2/audit-YYYYMMDD.jsonl — not an uncommitted artifact
 install/                # install-armor2.mjs + .cmd wrapper
-releases/v3.23.0/       # 10 dsh-<host>/ directories, one archive each (326,497–326,504 B, 43 entries in the archive)
+releases/v3.23.0/       # 10 dsh-<host>/ directories, one archive each (326,898–326,905 B, 43 entries in the archive)
                         #   plus the generic local-dsh-infinite-gen-n-3.23.0.tgz (~326,528 B, declared as three || versions)
                         #   and MATRIX.json / MANIFEST.json / SHA256SUMS.txt / INSTALL.md
 releases/LATEST         # a single line, v3.23.0 — the version directory currently in effect

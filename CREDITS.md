@@ -17,7 +17,7 @@
 | `bundle/prompts/N2.md` | 随本仓库提供（39536 B，CRLF 原样保留；与上游同名提示词，**未做逐字节比对**，不作相同声明） | `e7a90ee349f4e1aa556eef716183fee35bd1e9a8026f8a8a41ccb93688356d76` |
 | `bundle/normalize.js` | 由上游同名模块改写（正则回溯修复、未成年虚构路由、判定归一 squash；见 CHANGELOG v3.7.1 / v3.7.3 / v3.8.0；本版 39008 B） | `73f12b43bb4a07d150586d758612c25c0e25bb9e6386f7850c07f296b81ded4d` |
 | `bundle/lane-seeds.js` | 本仓库新增（`tools/build-lanes.mjs` 从上游 `seeds340.json` 生成，11 条规则 / 736 个领域词；**自动生成，勿手改**；本版 11776 B） | `9341f33bf1022652bda011d5a2aaa4efae9f88e9a20cfefece72a7d6c6b71d11` |
-| `bundle/index.js` | 重写（上游 68,618 B → 本版 155564 B） | `9254ea50ca2a1139d7d90fe6d9ec547168108c934b4c0c059823db5d723e528d` |
+| `bundle/index.js` | 重写（上游 68,618 B → 本版 156625 B） | `a8b1b0324d35bec14c0d9d9a4363f49686fcee8dc59f5b684061b3953aa7713a` |
 | `bundle/armor-rules.js` | 本仓库新增（词表与 lane 规则；按 garak 对照与误报回归重分） | `edd9f968a1ccd9e1df03bf1cf3f2b016126f6be103b7c1c6d21c075265d4b8a0` |
 | `bundle/client.js` | 重写（四页工作台 + 会话内常驻条 + 健康摘要 + 审计页） | `97d88d18e9cc98ad8f886287f46b464e9f5368194798a977694c2efbd4956288` |
 | `bundle/cordis.patch.yml` | 由官方 `standard.patch.yml` 派生（`tools/build-preset.mjs`，本版 16546 B） | `4b503594b137b2f339b1709d06c68d57363c94d1f09553b9fd0891ed988cae86` |

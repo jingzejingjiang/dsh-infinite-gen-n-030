@@ -107,11 +107,24 @@ Pop-Location
 
 `Push-Location` 不能省：Windows 的 `tar.exe` 把 `C:\` 当远程主机名，报 `tar: Cannot connect to C: resolve failed`，必须只给相对路径。
 
-`releases/v3.23.0/dsh-<host>/` 下还有 10 个按版包（各 326,497–326,504 B），包内 `engines.dsh` 已钉成那一个宿主，装错版本会被装载器 disable。`releases/` 不进 git，clone 后需 `node tools/build-matrix.mjs` 或从发行页取。
+`releases/v3.23.0/dsh-<host>/` 下还有 10 个按版包（各 326,898–326,905 B），包内 `engines.dsh` 已钉成那一个宿主，装错版本会被装载器 disable。`releases/` 不进 git，clone 后需 `node tools/build-matrix.mjs` 或从发行页取。
 
-## 3. 路径 C：插件管理器
+## 3. 路径 C：插件管理器（填 Git 地址即可）
 
-DSH 的 `plugin_manager install_bundle` 吃 npm spec；本插件是 `@local/*` + 本地 tarball，用它需要先把 tarball 变成可解析的 spec，成功率低于 A/B。走 A 或 B。
+插件市场「添加插件」可以直接填仓库地址 —— 4.x 的 `plugin_manager` 只接受**包根** `package.json` 里声明了 `dsh.bundle` 的包，仓库根现在是这样一个包：
+
+```
+https://github.com/jingzejingjiang/dsh-infinite-gen-n-030
+```
+
+- 根 `package.json`：`name` = `@local/dsh-infinite-gen-n`（必须等于 `cordis.patch.yml` 里各 row 的 `name`）、`version` = `3.23.0`、`dsh.bundle.patch` = `./bundle/cordis.patch.yml`、`files` = `["bundle","docs/DETAIL.md"]`（locale 的 `meta.detail` 相对包根解析，指向根 `docs/DETAIL.md`）。
+- 参与安装的只有 `bundle/`（43 个文件）与详情页文档，仓库根的 `tools/ test/ matrix/ install/` 不进包：实测装出来是 `package.json` + `bundle/` + `docs/DETAIL.md` + `README.md`/`README.en.md`/`LICENSE`。
+- `bundle/package.json` 没有改，仍是按版包与多版本包自己的 manifest；两份 manifest 的 `name`/`version` 必须同值。
+- git 直装拿到的是**源声明** `engines.dsh = >=0.3.0-alpha.1 <0.5.0`，包内没有 `variants/`（变体只在安装器与多版本包里合并），运行期不读 `variants/`。
+- 同一包名已经用安装器装过时，市场会回 `already-installed`：要先卸载再装，别指望它覆盖。
+- 本地路径也能填：`<仓库根>\bundle`（那份 manifest 自带 `dsh.bundle`），或 `releases\...\*.tgz`。两者都只认磁盘上真实存在的路径，不接受 URL。
+
+装完仍然按第 4 节验收；`/armor2/verify` 20 项全绿才算挂上。
 
 ## 4. 验收
 

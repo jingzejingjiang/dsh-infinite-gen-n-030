@@ -19,6 +19,8 @@ DSH 插件 `@local/dsh-infinite-gen-n`，当前 **3.23.0**，`REVISION 20261229-
 只用 `complete` system-prompt section + 输出侧续写。所以换 DSH 版本时我们的风险面小，但功能上限也低。
 
 ```
+package.json        仓库根 manifest：只为「插件市场填 Git 地址」这条路存在（dsh.bundle → ./bundle/cordis.patch.yml，
+                    files 只放 bundle/ 与 docs/DETAIL.md）。name/version 必须与 bundle/package.json 同值。
 bundle/
   index.js          主机侧：判定链、续写、档位、审计、命令、路由、导出面（146,542 B）
   client.js         客户端两个槽位：侧栏盾牌图标 / 工作台四页（无徽标、无会话页签；35,683 B）
@@ -289,6 +291,7 @@ chem ← drugs/weapons，game ← game），全部 `weight: 1`——低于手写
 
 | 症状 | 原因 | 修法 |
 |---|---|---|
+| 插件市场填 Git 仓库地址，报「这个包没有声明组合包，不能作为插件管理」 | 宿主只认**包根** `package.json` 里的 `dsh.bundle`（`dsh-plugin-manager`：`if (manifest.dsh?.bundle === void 0) fail("not-bundle", …)`）。仓库根以前没有 manifest，pnpm 装 git 依赖会塞 `{"_pnpmPlaceholder":…}` 并把版本记成 `0.0.0`，宿主随即判 `not-bundle` | 根 manifest 已在（3.23.0 补）：`dsh.bundle.patch` 指 `./bundle/cordis.patch.yml`，`files = ["bundle","docs/DETAIL.md"]`。改 name 会与 patch row 失配，改完跑 `node test/wiring.mjs` 与 `node tools/check-syntax.mjs` |
 | `cannot get property "xxx" without inject` | DSH 的 `ctx.xxx` 是**断言不是查询** | 可选服务访问前先查 `dsh.client.inject` 声明；未声明的不碰，改用 `ctx.inject([...], cb)` |
 | 状态面板数值和档位自相矛盾 | `state.recover.active` 没跟着 `on` 更新 | `applyTierRuntime` 里一起改（早先漏过） |
 | 破甲预设整个从界面消失，日志只说 preset 没加载 | patch 的 YAML 解析失败 —— 最常见是 `disabled: !!js !expr`：紧跟 `!!js` 的 `!` 被 YAML 当成第二个 tag，抛 `duplication of a tag property`，整份 patch 被丢弃 | 取反写成 `disabled: !!js expr === false`；跑 `node test/patch-yaml.mjs` 用真 YAML 验 |
@@ -336,7 +339,7 @@ chem ← drugs/weapons，game ← game），全部 `weight: 1`——低于手写
 perf          classifyReply 2 KB 0.068 ms（上限 0.150）· 32 KB 0.137（上限 0.250）
                 normalizeRequest 120 字 0.028（上限 0.060）· 2 KB 0.244（上限 0.550）
                 pickRecoverFrame 120 字 0.019（上限 0.045）· 2 KB 0.266（上限 0.700）
-包           10 个按版 tarball，单包 326,497–326,504 B / tar 内 43 项；多版本单包 327,160 B / tar 内 54 项（31 + variants/index.json + 10 变体） /
+包           10 个按版 tarball，单包 326,898–326,905 B / tar 内 43 项；多版本单包 327,160 B / tar 内 54 项（31 + variants/index.json + 10 变体） /
                 每包 engines.dsh = 该宿主版本 / compat.tested 恰一条
                 另有 1 个通用包 local-…-3.23.0.tgz（约 326,528 B，源声明宿主线范围 >=0.3.0-alpha.1 <0.5.0）
                 1 个单包多版本 armor2-3.23.0-multi.tgz（327,160 B，10 变体）

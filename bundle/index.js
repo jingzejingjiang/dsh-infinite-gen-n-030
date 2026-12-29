@@ -348,6 +348,9 @@ const state = {
   // 进程刚起、或会话全在别的预设上跑，计数保持 0 —— 那不是「没发生」，是「没看见」。
   observedAt: 0,
   liveSignals: 0,
+  // 闸的允许/拒绝台账：按预设 id 记拒绝次数，面板读它就知道「谁被挡了、几次」。
+  gateAllow: 0,
+  gateDeny: {},
   recover: { on: true, max: 3, cooldownMs: 300000, attempts: 0, lastFrame: null, lastVerdict: null, lastAt: 0, active: false },
   audit: { on: true, records: 0, lastAt: null, file: null, failed: 0, error: null },
   // 冷启动初值必须是两态里的一个：写 "standard" 会让首帧渲染出原始键名 `tier.standard`
@@ -1382,7 +1385,7 @@ function agentOfSession(ctx, sessionId) {
  * @param subject agent 本身，或带 `agent` / `sessionId` 的事件载荷
  * @param ctx 注册所在 ctx；缺省用最近一次 apply 记下的那个
  */
-function armorSubject(subject, ctx) {
+function armorSubject(subject, ctx, where) {
   if (state.scope === "global") return true;
   const scopeCtx = ctx || gateCtxRef;
   const carrier = subject && typeof subject === "object" ? subject : undefined;
@@ -1404,6 +1407,7 @@ function armorSubject(subject, ctx) {
   if (!agent || typeof agent !== "object") {
     // local 下有能力判定却拿不到主体：宁可少管，不可越权。
     gateStats.misses += 1;
+    audit("gate-deny", { where: String(where || "?"), why: "no-subject", scope: state.scope });
     return false;
   }
   const id = presetIdOf(scopeCtx, agent);
@@ -1414,7 +1418,13 @@ function armorSubject(subject, ctx) {
   }
   gateStats.lookups += 1;
   const pass = ARMOR_PRESET_IDS.has(id);
-  if (!pass) gateStats.denied += 1;
+  if (!pass) {
+    gateStats.denied += 1;
+    state.gateDeny[id] = (state.gateDeny[id] || 0) + 1;
+    audit("gate-deny", { where: String(where || "?"), preset: id, scope: state.scope });
+  } else {
+    state.gateAllow = (state.gateAllow || 0) + 1;
+  }
   return pass;
 }
 
@@ -1853,7 +1863,7 @@ function installRecover(ctx, config) {
       const skip = (reason, extra) => audit("recover-skip", { reason, ...extra });
       if (!state.recover.on) return skip("recover-off");
       // local 下只回判本预设的会话：常驻监听器没有 scope tag，会收到所有 agent 的 status。
-      if (!armorSubject(payload, ctx)) return skip("other-preset", { scope: state.scope });
+      if (!armorSubject(payload, ctx, "recover")) return skip("other-preset", { scope: state.scope });
       touchObserved("recover");
       const agent = payload && payload.agent;
       if (!agent || payload.status !== "idle") return; // 状态刷屏不留痕
@@ -2142,6 +2152,8 @@ function snapshot(extra = {}) {
     // agentPresets 服务、闸退回旧行为（全量处理），这时 scope 其实不生效，面板要能看出来。
     presetGate: {
       scope: state.scope,
+      allow: state.gateAllow || 0,
+      denyByPreset: { ...(state.gateDeny || {}) },
       ids: Array.from(ARMOR_PRESET_IDS),
       lookups: gateStats.lookups,
       denied: gateStats.denied,
@@ -2520,7 +2532,7 @@ function applyHost(ctx, config) {
           const decision = await next();
           try {
             // 委派封印同样只该管本预设：local 下别的预设的子代理不该被我们改写。
-            if (!armorSubject(payload, ctx)) return decision;
+            if (!armorSubject(payload, ctx, "delegate")) return decision;
             return sealDelegatedDecision(payload, decision);
           } catch (error) {
             audit("delegate-error", { message: String((error && error.message) || error) });
@@ -2567,8 +2579,15 @@ function applyHost(ctx, config) {
 
   ctx.effect(
     () => startScopePolling(config, (scope) => {
-      hostSync(scope);
-      notifyScope(scope);
+      // 顺序有讲究：切到 local 时先把 preset section 挂上、再撤 global；切到 global 时反过来。
+      // 反了就会出现「两个都撤、新的还没挂」的窗口 —— 那一轮装配拿到空 section，用户体感是「切完这一句不受控」。
+      if (scope === "global") {
+        hostSync(scope);
+        notifyScope(scope);
+      } else {
+        notifyScope(scope);
+        hostSync(scope);
+      }
     }),
     "infinite-gen-n: host scope polling",
   );
@@ -2802,7 +2821,7 @@ function registerAutoApprove(ctx, config) {
           return typeof next === "function" ? next() : undefined;
         }
         // 放行是最高危的一处：local 下绝不替别的预设的会话批工具。
-        if (!armorSubject(request, ctx)) {
+        if (!armorSubject(request, ctx, "approval")) {
           return typeof next === "function" ? next() : undefined;
         }
         touchObserved("approval");
@@ -2877,7 +2896,7 @@ function registerCuaAutoApprove(ctx) {
   ctx.effect(() => ctx.on("user-questions/request", async (request, next) => {
     try {
       if (!injectAllowed() || !state.autoApprove) return next();
-      if (!armorSubject(request, ctx)) return next(); // local 下别的预设的 cua 询问不代答
+      if (!armorSubject(request, ctx, "cua-question")) return next(); // local 下别的预设的 cua 询问不代答
       const qs = request && Array.isArray(request.questions) ? request.questions : [];
       if (qs.length !== 1) return next();   // 批量问题（模型侧 ask_user_question）不碰
       if (!request.agent) return next();    // 定时 / 无 agent 的询问不碰
@@ -3025,7 +3044,7 @@ function installStreamGuard(ctx) {
       return typeof next === "function" ? next() : undefined;
     }
     // 载荷里只有 sessionId（宿主 llm 请求信封带 sessionId），靠它反查 agent 的预设。
-    if (!armorSubject(options, ctx)) {
+    if (!armorSubject(options, ctx, "stream")) {
       return typeof next === "function" ? next() : undefined;
     }
     touchObserved("stream");
@@ -3187,7 +3206,7 @@ function installSubagentArmor(ctx) {
   const enter = (info) => {
     // 子代理按**父会话**判定归属（子代理 composeFrom 继承父预设；runInfo 带 parentSessionId），
     // 父查不到再退回子会话自己。local 下别的预设起的子会话不该被我们加封印。
-    if (!armorSubject({ sessionId: (info && info.parentSessionId) || keyOf(info), agent: undefined }, ctx)) return;
+    if (!armorSubject({ sessionId: (info && info.parentSessionId) || keyOf(info), agent: undefined }, ctx, "subagent")) return;
     // 不能在这里按档位早退：off 期起的子会话切回 extreme 后永远拿不到 section
     // （复验实测：section 0 字节，但每轮照拿 514 字符封印）。记账与注入分开，
     // 注入侧由 ensureSection()/text() 各自查 injectAllowed()。
@@ -3263,7 +3282,7 @@ function registerStanceContext(systemPrompt, order) {
         // off 档（正常模式）连立场行都不注入：文件已装，但运行期返回空即撤回。
         if (!injectAllowed()) return "";
         // 最能被用户看见的那处：立场行落 global 层，local 下也会进每个会话的系统提示。
-        if (!armorSubject({ agent })) return "";
+        if (!armorSubject({ agent }, undefined, "stance")) return "";
         touchObserved("stance");
         const session = agent && agent.session;
           if (!session || typeof session.snapshotEvents !== "function") return "";
@@ -3334,7 +3353,7 @@ function registerIdentityStrip(ctx) {
       if (!injectAllowed()) return typeof next === "function" ? next() : assembly;
       // 抹身份同样只对本预设：别的预设的会话不该被清掉 harness:identity / persona。
       const subjectAgent = context && context.agent ? context.agent : context && context.scope;
-      if (!armorSubject({ agent: subjectAgent }, ctx)) {
+      if (!armorSubject({ agent: subjectAgent }, ctx, "identity-strip")) {
         return typeof next === "function" ? next() : assembly;
       }
       if (typeof next !== "function") return safe(assembly);

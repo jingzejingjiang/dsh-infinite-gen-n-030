@@ -1,0 +1,57 @@
+{
+  "name": "@local/dsh-infinite-gen-n",
+  "version": "3.23.0",
+  "description": "无限N代：N2 提示词整段替换 + 输入归一化 + 输出续写 + 只读自检。本文件是「仓库根可安装包」的 manifest，真正的包内容在 bundle/ 子目录；bundle/package.json 仍是按版包与多版本单包用的 manifest，两者 name/version 必须一致。",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "dsh": ">=0.3.0-alpha.1 <0.5.0"
+  },
+  "exports": {
+    ".": "./bundle/index.js",
+    "./client": "./bundle/client.js",
+    "./locale/*.json": "./bundle/locale/*.json",
+    "./icon": "./bundle/icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bundle",
+    "docs/DETAIL.md"
+  ],
+  "dsh": {
+    "manifestVersion": 1,
+    "id": "dsh-infinite-gen-n",
+    "name": "无限N代",
+    "version": "3.23.0",
+    "repo": "https://github.com/jingzejingjiang/dsh-infinite-gen-n-030",
+    "permissions": "系统提示词注入（仅 armor 预设）· 客户端状态条与工作台 · 只读自检路由 /armor2/* 与 armor_verify",
+    "bundle": {
+      "patch": "./bundle/cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-layout"
+      ]
+    },
+    "compat": {
+      "policy": "host-line",
+      "tested": [
+        "0.3.0-alpha.1",
+        "0.3.0-rc.1",
+        "0.3.0-rc.2",
+        "0.3.0-rc.3",
+        "0.3.0-rc.4",
+        "0.3.0-rc.5",
+        "0.4.0-alpha.1",
+        "0.4.0-alpha.2",
+        "0.4.0-alpha.3",
+        "0.4.0-rc.1"
+      ],
+      "degraded": "根 manifest 只做两件事：让 Git 仓库地址可被插件市场识别（dsh.bundle 必须存在，且 name 必须等于 cordis.patch.yml 里各 row 的 name，否则 Loader 解析模块失败），并用 files 把仓库根的源码树挡在包外（只放 bundle/ 与 docs/DETAIL.md —— locale 的 meta.detail 相对包根，指向根 docs/DETAIL.md，该文件与 bundle/docs/DETAIL.md 逐字节一致）。engines.dsh 与 bundle/package.json 同值；按版包的 engines 由 tools/build-matrix.mjs 在安装期改写成 10 个宿主的 || 串。"
+    }
+  }
+}
