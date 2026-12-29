@@ -1,5 +1,59 @@
 # 更新日志
 
+## v3.23.0 — 预设作用域闸（选「仅当前预设」后，别的会话不再吃到破甲）
+
+**症状**：作用范围选「仅当前预设」，档位开着，面板 20 项全绿 —— 但**别的预设的会话照样被注入**
+（立场行照进系统提示、拒答照样被重采样、审批照样被代放行、子代理照样被加封印）。
+用户报的原话：「仅当前预设的情况下为什么除破甲模型外还开启破甲」。
+
+**根因（不是我们监听写错，是宿主的派发规则）**：
+- `systemPrompt.assemble()` 取 `[layers.global, ...chainLayers(scope)]`（`dsh-system-prompt`）——
+  在**没有 scope tag** 的 ctx 上注册的 `section` / `context` 落进 global 层，对每个 agent 都可见；
+- 事件派发只在传了 scope carrier 时才按 tag 链过滤（`dsh-scope` / `scopeTarget` 的 filter），
+  而 `ctx.waterfall(llmService, "llm/stream", …)` 这种以服务对象为接收者的派发**没有 carrier**，
+  于是无 tag 的监听器一律放行；`approval/request`、`user-questions/request`、`agent/status`、
+  `system-prompt/assemble` 上的常驻监听器同理。
+- 破甲预设实例里的注册本来就在预设 scope 内（会随预设走），真正越界的是**常驻实例**那几处：
+  它们过去只查档位（`injectAllowed()`），从没查过「这个 agent 是不是本预设组合出来的」。
+
+**改法**：
+- 新增 `armorSubject()`（`bundle/index.js`）：`global` 全站放行；`local` 只放行由
+  `agentPresets.composedPreset(agent.ctx)` 判定为 `preset-armor` / `preset-armor-040` 的 agent；
+  三入口形状都认（带 `agent` 的载荷 / agent 本身 / 只有 `sessionId` 的 llm 请求信封）；
+  宿主没有 `agentPresets` 服务（早期 0.3.x）时**退回旧行为** —— 判定不了就不许擅自缩小作用面。
+- 加闸位置：立场 context、`llm/stream`、`approval/request`、`user-questions/request`（cua 代答）、
+  `subagent/start`（封印入账）、`agent/status`（续写回判）、委派密封 pre-step、身份抹除。
+- `/armor2/state` 新增 `presetGate`（`lookups` / `denied` / `unknown` / `misses`）：
+  `unknown>0` 就说明宿主没给预设服务、作用范围其实没生效，面板能看见，不用猜。
+- 同一版吸收 O 站（openorigin.link）「开源作品」板块 19 个真仓库里可复核的机制：
+  - **观测时刻**（919）：「读到 0」≠「没读到」。快照新增 `observedAt` / `staleAfterMs=90000` /
+    `stale` / `liveSignals`；立场行、流式拦截、放行、续写回判四条活信号路径各自记一次。
+  - **裁判与被测分离 + 固定种子**（1040/499）：`test/seeds.mjs` 拆成
+    生成器（固定 `--seed=20261229`，产 `plan.json`，**不含期望值**）→ 判定器（只读 plan，
+    看不到 key、看不到阈值）→ 统计器（不加载 bundle，只算数与对阈值）三段独立进程；
+    三段样本数不一致、或 plan 里混进期望值，判据自己就红。
+  - **三层检索 + 关键词倒排**（1516）：`tools/build-knowledge-index.mjs` 从 10 篇知识正文生成
+    `INDEX.md`（选域）/ `_域索引/<域>.md`（挑候选）/ `_索引层/关键词倒排.tsv`（一条 grep 定位），
+    `--check` 抓漂移，`test/budget.mjs` 断言「单次检索正文 ≤ 3」。
+  - **结构指纹差分 + 最小复现**（733）：`test/installed-parity.mjs` 加 `--explain` 与
+    `--only=<相对路径>`，差异给出「首差字节偏移 + 第几行 + 两侧字节」，失败末行固定
+    `PARITY-FAIL n 处 · 最小复现: <命令>`；字节不等仍**硬红**（等长内容漂移也硬红，
+    只是单独标 `content-drift`）。
+  - **增量变异门禁**（733）：`tools/mutation-run.mjs` 加 `--since=<ref>`，按 `git diff`
+    只跑改动面的变异子集；一处都没命中时报 `MUTATION-NO-TARGET` 并 exit 1（不许静默通过），
+    另加 `--min-score=0.95` 下限。
+
+**验证**：
+- 新增 `test/scope-preset.mjs` 15 条断言：闸本身（local 过/拒、global 全过、宿主无服务退回旧行为、
+  主体不可知时拒）+ 三个真实集成点（立场定义、审批、流式）+ 子代理入账 + global 子进程反证。
+  **反向验证**：拿掉立场闸立即 `FAIL`（14/1），恢复即 `15/0`。
+- 新增 `test/state-stale.mjs` 5 条：`observedAt=0` 必 `stale=true`、超 90 s 必 `stale=true`、
+  活信号来过必须回 `false` 且 `liveSignals` 递增。
+- `test/seeds.mjs` 三段式跑通：38 domain / 1942 条样本，code 92.7%，默认组误特化 5.0%，`SEEDS-OK`。
+- 修正 `test/unit.mjs` 两条**不合宿主契约**的假载荷（`approval/request` 由
+  `scopeTarget(req.agent,…)` 派发、`assemble` 的 context 由 `assembleContextFor` 带 `agent`，
+  两者必带 agent；以前传的是空对象，测的是宿主根本不产生的形状）。
+
 ## 未发版 — CI 跑判据、npm 12 兼容、文档体积对齐
 
 **症状**：`.github/workflows/packages.yml` 只做语法检查 + 出包，`tools/test-all.mjs` 的

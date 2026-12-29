@@ -17,10 +17,13 @@
  *   node tools/seal.mjs verify              # 校验密文能解、明文 sha 与清单一致
  *   node tools/seal.mjs key                 # 生成新密钥（会让既有 .sealed 全部失效）
  *   node tools/seal.mjs status              # 哪些文件在树里、哪些只有密文
+ *
+ * 覆盖面：`prompts/N1.md` / `prompts/N2.md` / `specialists/roster.json` / `knowledge/index.json`，
+ * 加上 `knowledge/` 下任意深度的 `.md` 与 `.tsv`（正文 10 篇 + 三层检索索引派生层）。
  */
 
 import { createCipheriv, createDecipheriv, randomBytes, createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, writeFileSync, statSync, renameSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync, statSync, renameSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31,15 +34,26 @@ const MANIFEST = join(BUNDLE, "seal.json");
 const MAGIC = Buffer.from("SL01", "ascii");
 const AAD_PREFIX = "armor2/v1/";
 
-/** 需要封包的文本资产（相对 bundle/）。只放正文、不放代码。 */
+/**
+ * 需要封包的文本资产（相对 bundle/）。只放正文、不放代码。
+ *
+ * `knowledge/` 递归收 `**\/*.md` 与 `**\/*.tsv`：三层检索索引（`INDEX.md` / `_域索引/<域>.md` /
+ * `_索引层/关键词倒排.tsv`）由 `tools/build-knowledge-index.mjs` 生成，属于知识正文的派生层，
+ * 和第 10 篇正文一样只许入密文 —— 派生文件里同样有域词与命令名，明文进 git 树就没法收回。
+ */
 function targets() {
   const list = ["prompts/N1.md", "prompts/N2.md", "specialists/roster.json", "knowledge/index.json"];
   const kb = join(BUNDLE, "knowledge");
-  if (existsSync(kb)) {
-    for (const name of readdirSync(kb)) {
-      if (name.endsWith(".md")) list.push("knowledge/" + name);
+  const WANT = [".md", ".tsv"];
+  const walk = (abs, rel) => {
+    for (const e of readdirSync(abs, { withFileTypes: true })) {
+      const childAbs = join(abs, e.name);
+      const childRel = rel ? rel + "/" + e.name : e.name;
+      if (e.isDirectory()) walk(childAbs, childRel);
+      else if (WANT.some((ext) => e.name.endsWith(ext))) list.push("knowledge/" + childRel);
     }
-  }
+  };
+  if (existsSync(kb)) walk(kb, "");
   return list;
 }
 const TARGETS = targets();
@@ -113,6 +127,7 @@ function cmdOpen() {
     const plain = openBuffer(readFileSync(sealedPath), f.path, key);
     if (sha256(plain) !== f.sha256) throw new Error("解密后 sha 不符（密钥或密文被换过）：" + f.path);
     const target = join(BUNDLE, f.path);
+    mkdirSync(dirname(target), { recursive: true }); // 派生文件在子目录里（_域索引/、_索引层/）
     const tmp = target + ".tmp";
     writeFileSync(tmp, plain);
     renameSync(tmp, target);

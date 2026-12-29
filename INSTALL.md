@@ -2,7 +2,7 @@
 
 一页纸安装指南。**主路径 A（从仓库装，推荐）**，B 为只有 tarball 时的替路，C 为插件管理器路线。
 
-- 插件版本 `3.22.0`，宿主要求 `engines.dsh = ">=0.3.0-alpha.1 <0.5.0"`（范围，不钉死；`0.5.0` 起 cordis 契约面按 minor 分线，需重新适配）。
+- 插件版本 `3.23.0`，宿主要求 `engines.dsh = ">=0.3.0-alpha.1 <0.5.0"`（范围，不钉死；`0.5.0` 起 cordis 契约面按 minor 分线，需重新适配）。
 - 装的是 profile 插件：写进 `$DSH_HOME/profiles/<name>/node_modules/@local/dsh-infinite-gen-n`，并把 `@local/dsh-infinite-gen-n` 追加进该 profile `package.json` 的 `dsh.profile.bundles`。
 - 只改 profile，不改宿主：宿主 `resources/app.asar` 零补丁。
 
@@ -90,11 +90,11 @@ node install\install-armor2.mjs --app "C:\DDDD\app\deepseek" --profile desktop
 
 ## 2. 路径 B：只有 tarball
 
-拿到 `armor2-3.22.0-multi.tgz`（单包多版本，含 10 份变体）或 `local-dsh-infinite-gen-n-3.22.0.tgz`（通用包）时：
+拿到 `armor2-3.23.0-multi.tgz`（单包多版本，含 10 份变体）或 `local-dsh-infinite-gen-n-3.23.0.tgz`（通用包）时：
 
 ```powershell
 $prof = "$env:DSH_HOME\profiles\desktop"
-Copy-Item .\armor2-3.22.0-multi.tgz "$prof\.armor2-package.tgz" -Force
+Copy-Item .\armor2-3.23.0-multi.tgz "$prof\.armor2-package.tgz" -Force
 
 # profile 的 package.json 两处必改（缺一处就是「装上了但不加载」）：
 #   dependencies["@local/dsh-infinite-gen-n"] = "file:./.armor2-package.tgz"
@@ -107,7 +107,7 @@ Pop-Location
 
 `Push-Location` 不能省：Windows 的 `tar.exe` 把 `C:\` 当远程主机名，报 `tar: Cannot connect to C: resolve failed`，必须只给相对路径。
 
-`releases/v3.22.0/dsh-<host>/` 下还有 10 个按版包（各 281,081–281,084 B），包内 `engines.dsh` 已钉成那一个宿主，装错版本会被装载器 disable。`releases/` 不进 git，clone 后需 `node tools/build-matrix.mjs` 或从发行页取。
+`releases/v3.23.0/dsh-<host>/` 下还有 10 个按版包（各 326,497–326,504 B），包内 `engines.dsh` 已钉成那一个宿主，装错版本会被装载器 disable。`releases/` 不进 git，clone 后需 `node tools/build-matrix.mjs` 或从发行页取。
 
 ## 3. 路径 C：插件管理器
 
@@ -176,10 +176,10 @@ Remove-Item -Recurse -Force "$p\node_modules\@local\dsh-infinite-gen-n"
 ```powershell
 node tools/check-syntax.mjs        # 语法
 node tools/sync-hashes.mjs         # 文档哈希对齐磁盘
-node tools/build-matrix.mjs        # 10 个按版包 -> releases/v3.22.0/dsh-<host>/
-node tools/build-multi.mjs         # 单包多版本 -> releases/v3.22.0/armor2-3.22.0-multi.tgz
-node tools/release.mjs --prune     # 通用包 -> local-dsh-infinite-gen-n-3.22.0.tgz
-node tools/test-all.mjs            # 全链 50 项
+node tools/build-matrix.mjs        # 10 个按版包 -> releases/v3.23.0/dsh-<host>/
+node tools/build-multi.mjs         # 单包多版本 -> releases/v3.23.0/armor2-3.23.0-multi.tgz
+node tools/release.mjs --prune     # 通用包 -> local-dsh-infinite-gen-n-3.23.0.tgz
+node tools/test-all.mjs            # 全链 53 项
 ```
 
 包内 `variants/index.json` 与 `engines.dsh` 必须覆盖 `matrix/hosts.json` 的全部 10 版；`test/matrix-build.mjs` 守这一条（多版本包按范围覆盖判，按版包按钉死判）。

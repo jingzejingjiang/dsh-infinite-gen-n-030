@@ -15,6 +15,9 @@
  *   3 knowledge/index.json 的每个目标文件存在；每个 .md 都被至少一个话题引用
  *   4 locale 各语言键集合完全一致
  *   5 install 脚本的读回校验必须点名 client.js 与 cordis.patch.yml
+ *   6 三层检索索引（INDEX.md / _域索引/<域>.md / _索引层/关键词倒排.tsv）三份都在，且都有密文；
+ *     它们是 tools/build-knowledge-index.mjs 的派生层，**不算** index.json 的话题目标，
+ *     也不按「未登记草稿」判 —— 判据要认识派生文件，而不是把判据删掉
  *
  * 用法：node test/manifest.mjs [bundle 目录]
  */
@@ -72,8 +75,15 @@ const covered = (rel) =>
  * 不能当成「发布目录留了草稿」；只有既没有对应 .sealed 的散文件才算未打包。 */
 const sealedOf = (rel) => rel + ".sealed";
 const isDevPlaintext = (rel) => covered(sealedOf(rel)) && disk.includes(sealedOf(rel));
+/* 三层检索索引 = tools/build-knowledge-index.mjs 的确定性产物（派生层，不是第 11 篇正文）。 */
+const DERIVED_KNOWLEDGE = [/^INDEX[.]md$/, /^_域索引\/[^/]+[.]md$/, /^_索引层\/关键词倒排[.]tsv$/];
+const kRel = (rel) => String(rel).replace(/^knowledge\//, "").replace(/[.]sealed$/, "");
+const isDerived = (rel) => String(rel).startsWith("knowledge/") && DERIVED_KNOWLEDGE.some((re) => re.test(kRel(rel)));
+/** 派生文件成对出现（明文 + .sealed）算正常态：明文由 `seal.mjs open` 还原，密文是入库形态。 */
+const derivedPaired = (rel) =>
+  isDerived(rel) && (rel.endsWith(".sealed") || disk.includes(sealedOf(rel)));
 const stray = disk.filter(
-  (rel) => !covered(rel) && !ALLOWED_UNPACKAGED.has(rel) && !isDevPlaintext(rel),
+  (rel) => !covered(rel) && !ALLOWED_UNPACKAGED.has(rel) && !isDevPlaintext(rel) && !derivedPaired(rel),
 );
 for (const rel of stray) problems.push("发布目录内有未打包文件：" + rel);
 
@@ -82,7 +92,10 @@ const kdir = join(BUNDLE, "knowledge");
 const kidx = JSON.parse(readAssetText("knowledge/index.json"));
 const onDisk = readdirSync(kdir);
 const files = new Set(
-  onDisk.filter((n) => n.endsWith(".md") || n.endsWith(".md.sealed")).map((n) => n.replace(/[.]sealed$/, "")),
+  onDisk
+    .filter((n) => n.endsWith(".md") || n.endsWith(".md.sealed"))
+    .map((n) => n.replace(/[.]sealed$/, ""))
+    .filter((n) => !isDerived("knowledge/" + n)), // 派生层不参与「每篇正文都要被话题引用」
 );
 const refs = new Set();
 for (const [topic, target] of Object.entries(kidx.topics || {})) {
@@ -90,6 +103,20 @@ for (const [topic, target] of Object.entries(kidx.topics || {})) {
   refs.add(target);
 }
 for (const f of files) if (!refs.has(f)) problems.push("知识文件没被任何话题引用：" + f);
+
+/* 6. 三层检索索引在位（派生层：缺一层就等于退回「猜文件名 / 全读」，判据必须认识它） */
+for (const name of ["INDEX.md", "_索引层/关键词倒排.tsv"]) {
+  if (!onDisk.includes(name.split("/")[0])) problems.push("知识三层索引缺目录：" + name);
+  const abs = join(kdir, name);
+  if (!existsSync(abs)) problems.push("知识三层索引缺文件：knowledge/" + name);
+  else if (!existsSync(abs + ".sealed")) problems.push("知识三层索引缺密文：knowledge/" + name + ".sealed");
+}
+const domDir = join(kdir, "_域索引");
+const domFiles = existsSync(domDir) ? readdirSync(domDir).filter((n) => n.endsWith(".md")).sort() : [];
+if (!domFiles.length) problems.push("知识三层索引缺二层：knowledge/_域索引/*.md 一篇都没有");
+for (const n of domFiles) {
+  if (!existsSync(join(domDir, n + ".sealed"))) problems.push("知识二层域索引缺密文：knowledge/_域索引/" + n + ".sealed");
+}
 
 /* 4. 语言包键一致 */
 const localeDir = join(BUNDLE, "locale");
@@ -128,10 +155,32 @@ for (const f of ["client.js", "cordis.patch.yml"]) {
 console.log("manifest :: " + disk.length + " 个文件 · files " + pkg.files.length + " 条 · 知识 " + files.size + " 篇 · locale " + locales.join("/") + "\n");
 console.log("  files 全存在                  " + (problems.some((p) => p.includes("files")) ? "✗" : "✓"));
 console.log("  发布目录无未登记文件          " + (problems.some((p) => p.includes("未打包文件")) ? "✗" : "✓"));
-console.log("  知识索引 ↔ 磁盘双向一致       " + (problems.some((p) => p.includes("知识")) ? "✗" : "✓"));
+const isLayerProblem = (p) => p.includes("三层索引") || p.includes("二层");
+console.log(
+  "  知识索引 ↔ 磁盘双向一致       " +
+    (problems.some((p) => p.includes("知识") && !isLayerProblem(p)) ? "✗" : "✓"),
+);
+console.log(
+  "  知识三层索引在位（1+2+旁路）  " +
+    (problems.some(isLayerProblem) ? "✗" : "✓ INDEX/域索引" + domFiles.length + "/倒排"),
+);
 console.log("  locale 键集合一致             " + (problems.some((p) => p.includes("locale")) ? "✗" : "✓"));
 console.log("  安装校验点名 client+patch     " + (problems.some((p) => p.includes("安装读回校验")) ? "✗" : "✓"));
 console.log("  engines.dsh 声明              " + (problems.some((p) => p.includes("engines.dsh")) ? "✗" : "✓ " + pkg.engines.dsh));
+
+/* 派生密文是否进了发布清单（不进 → 装上后 readAsset 取不到三层索引，退回「猜文件名」）。
+ * 这条不改判据的红绿（bundle/package.json 由主代理统一对账），但必须打出来，否则是静默缺口。 */
+const pkgGap = disk.filter((rel) => isDerived(rel) && !covered(rel)).sort();
+if (pkgGap.length) {
+  console.log(
+    "\n  ! bundle/package.json 的 files 未覆盖派生知识 " +
+      pkgGap.length +
+      " 项（当前 files 的 knowledge 通配是 `knowledge/*.sealed`，不收子目录）：",
+  );
+  for (const rel of pkgGap.slice(0, 4)) console.log("      " + rel);
+  if (pkgGap.length > 4) console.log("      …共 " + pkgGap.length + " 项");
+  console.log("      建议通配：knowledge/*.sealed + knowledge/**/*.sealed（或 knowledge 整目录）");
+}
 
 if (problems.length) {
   console.log("\n违反项：");

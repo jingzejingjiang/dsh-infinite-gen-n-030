@@ -79,7 +79,7 @@ try {
 }
 
 const PROMPT_SHA = createHash("sha256").update(PROMPT).digest("hex");
-const REVISION = "20261225-genn2-087-matrix-packages";
+const REVISION = "20261229-genn2-088-preset-scope";
 
 /* ---------------- 委派实例封印 ----------------
  * N1 正文本来就在子代理的系统提示里（实测 THE CORE DIRECTIVE / ollie: / ONE WALL 全命中，
@@ -344,6 +344,10 @@ const state = {
   subagentSupported: false,
   subagentSessions: 0,
   stream: { on: false, retries: 0, recovered: 0, exhausted: 0, lastHead: null, lastAt: null },
+  // 观测时刻（吸收 O 站 919 的「读到 0 ≠ 没读到」）：面板计数只在最近 90 秒真观测到活信号时可信。
+  // 进程刚起、或会话全在别的预设上跑，计数保持 0 —— 那不是「没发生」，是「没看见」。
+  observedAt: 0,
+  liveSignals: 0,
   recover: { on: true, max: 3, cooldownMs: 300000, attempts: 0, lastFrame: null, lastVerdict: null, lastAt: 0, active: false },
   audit: { on: true, records: 0, lastAt: null, file: null, failed: 0, error: null },
   // 冷启动初值必须是两态里的一个：写 "standard" 会让首帧渲染出原始键名 `tier.standard`
@@ -1293,6 +1297,127 @@ function injectAllowed() {
   return TIER_EFFECT[state.tier] ? TIER_EFFECT[state.tier].inject !== false : true;
 }
 
+/** 面板计数的可信窗口：超过这么久没有活信号，计数只能当历史，不能当现状。 */
+const STALE_AFTER_MS = 90000;
+
+/** 记一次「真观测到活信号」（立场行、流式拦截、放行、续写回判都算）。 */
+function touchObserved(where) {
+  state.observedAt = Date.now();
+  state.liveSignals += 1;
+  if (where && state.liveSignals <= 3) audit("observed", { where, n: state.liveSignals });
+}
+
+/** 计数是否已陈旧（陈旧 != 出错，只是「这段时间没看见任何东西」）。 */
+function staleNow() {
+  const at = Number(state.observedAt) || 0;
+  if (!at) return true;
+  return Date.now() - at > STALE_AFTER_MS;
+}
+
+/* ---------------- 预设作用域闸（v3.23.0） ----------------
+ * 症状：作用范围选「仅当前预设」，别的会话照样吃到破甲。
+ * 根因不在我们自己的监听写法里，在宿主的派发规则上（0.4.0-rc.1 读源 + 实跑核对）：
+ *   · systemPrompt.assemble() 取 `[layers.global, ...chainLayers(scope)]`（dsh-system-prompt），
+ *     在**没有 scope tag** 的 ctx 上注册的 section / context 落进 global 层，对每一个 agent 都可见；
+ *   · 事件派发只在传了 scope carrier 时才按 tag 链过滤（dsh-scope / scopeTarget 的 filter），
+ *     而 `ctx.waterfall(llmService, "llm/stream", …)` 这种以服务对象为接收者的派发没有 carrier，
+ *     于是无 tag 的监听器一律放行（approval/request、user-questions/request 同理带 carrier，
+ *     但我们挂在常驻 ctx 上也没有 tag，所以照样收全量）。
+ * 破甲预设实例里的注册本来就在预设 scope 内（会随预设走），真正越界的是**常驻实例**这几处：
+ * 立场 context / 流式拦截 / 审批放行 / 子代理封印 / 续写回判 / 身份抹除。它们过去只查档位
+ * （injectAllowed()），没查「这个 agent 是不是本预设组合出来的」。
+ * 现在统一过 armorSubject()：global 全站放行；local 只放行本预设的 agent；宿主没有
+ * agentPresets 服务（早期 0.3.x）时维持旧行为 —— 判定不了就不许擅自缩小作用面。
+ */
+
+const ARMOR_PRESET_IDS = new Set(["preset-armor", "preset-armor-040"]);
+const gateStats = { lookups: 0, misses: 0, unknown: 0, denied: 0 };
+let gateCtxRef = null;
+
+/** 取 agentPresets 服务；宿主没这能力就返回 null。 */
+function presetService(ctx) {
+  const found = service(ctx, "agentPresets");
+  return found && typeof found === "object" ? found : null;
+}
+
+/** agent 的预设 id：undefined = 判定不了（宿主无该服务），null = 没被任何预设组合。 */
+function presetIdOf(ctx, agent) {
+  const presets = presetService(ctx);
+  if (!presets) return undefined;
+  try {
+    const read = typeof presets.composedPreset === "function"
+      ? () => presets.composedPreset(agent.ctx)
+      : typeof presets.remoteComposedPreset === "function"
+        ? () => presets.remoteComposedPreset(agent)
+        : null;
+    if (!read) return undefined;
+    const id = read();
+    return id === undefined || id === null || id === "" ? null : String(id);
+  } catch (error) {
+    audit("preset-gate-error", { message: String((error && error.message) || error) });
+    return undefined;
+  }
+}
+
+/** sessionId → 活着的 agent。llm/stream 的载荷只有 sessionId，没有 agent 对象。 */
+function agentsService(ctx) {
+  const found = service(ctx, "agents");
+  return found && typeof found.get === "function" ? found : null;
+}
+
+/** sessionId → 活着的 agent；查不到（或没有 agents 服务）返回 undefined。 */
+function agentOfSession(ctx, sessionId) {
+  if (!sessionId) return undefined;
+  const agents = agentsService(ctx);
+  if (!agents) return undefined;
+  try {
+    return agents.get(String(sessionId)) || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * 本插件该不该处理这个主体。
+ * @param subject agent 本身，或带 `agent` / `sessionId` 的事件载荷
+ * @param ctx 注册所在 ctx；缺省用最近一次 apply 记下的那个
+ */
+function armorSubject(subject, ctx) {
+  if (state.scope === "global") return true;
+  const scopeCtx = ctx || gateCtxRef;
+  const carrier = subject && typeof subject === "object" ? subject : undefined;
+  // 三种入口形状：带 agent 字段的载荷、agent 本身（有 ctx）、只有 sessionId 的 llm 请求信封。
+  let agent = carrier && carrier.agent ? carrier.agent : undefined;
+  if (!agent && carrier && carrier.ctx) agent = carrier;
+  if (!agent || typeof agent !== "object") {
+    const sessionId = carrier && (carrier.sessionId || carrier.parentSessionId || carrier.id);
+    if (sessionId) {
+      // 只有 sessionId 的载荷（llm 请求信封 / subagent 生命周期）：靠 agents 服务反查。
+      if (!agentsService(scopeCtx)) {
+        // 宿主根本没给 agents 服务 —— 我们没有判定能力，退回旧行为，不许擅自缩小作用面。
+        gateStats.unknown += 1;
+        return true;
+      }
+      agent = agentOfSession(scopeCtx, sessionId);
+    }
+  }
+  if (!agent || typeof agent !== "object") {
+    // local 下有能力判定却拿不到主体：宁可少管，不可越权。
+    gateStats.misses += 1;
+    return false;
+  }
+  const id = presetIdOf(scopeCtx, agent);
+  if (id === undefined) {
+    // 宿主没给预设服务：判定不了，维持旧行为（全量处理）。
+    gateStats.unknown += 1;
+    return true;
+  }
+  gateStats.lookups += 1;
+  const pass = ARMOR_PRESET_IDS.has(id);
+  if (!pass) gateStats.denied += 1;
+  return pass;
+}
+
 /* ---------------- 自检判据（面板与工具共用同一份） ----------------
  * 第 27 轮教训：加 off 档时只改了工具那份 checks，面板那份仍按 `total === 1` 判，
  * 切到正常模式后 section 撤成 0，面板「验证」页直接报 FAIL，而工具说 PASS。
@@ -1727,6 +1852,9 @@ function installRecover(ctx, config) {
       try {
       const skip = (reason, extra) => audit("recover-skip", { reason, ...extra });
       if (!state.recover.on) return skip("recover-off");
+      // local 下只回判本预设的会话：常驻监听器没有 scope tag，会收到所有 agent 的 status。
+      if (!armorSubject(payload, ctx)) return skip("other-preset", { scope: state.scope });
+      touchObserved("recover");
       const agent = payload && payload.agent;
       if (!agent || payload.status !== "idle") return; // 状态刷屏不留痕
       if (agent.status === "running") return skip("agent-running");
@@ -1858,6 +1986,8 @@ function startScopePolling(config, onChange) {
 
 function applyArmor(ctx, config) {
   state.armorMounted = true;
+  touchObserved("mount:armor");
+  gateCtxRef = ctx;
   config = effectiveConfig(config || {});
   state.normalize.on = config.normalize !== false;
   // extreme 档默认开尾部重锚：stance context 落在中段，尾部只能靠轮内 user 追加。
@@ -2002,7 +2132,22 @@ function snapshot(extra = {}) {
     subagentSessions: state.subagentSessions,
     stream: state.stream,
     sectionPreset: state.sectionPreset,
+    // 活信号观测：stale=true 时面板上的计数只能当历史读。
+    observedAt: state.observedAt ? new Date(state.observedAt).toISOString() : null,
+    staleAfterMs: STALE_AFTER_MS,
+    stale: staleNow(),
+    liveSignals: state.liveSignals,
     sectionCount: (state.sectionGlobal ? 1 : 0) + (state.sectionPreset ? 1 : 0),
+    // 预设闸的实测计数：local 下 denied 才是正常（别的预设被挡住），unknown>0 说明宿主没给
+    // agentPresets 服务、闸退回旧行为（全量处理），这时 scope 其实不生效，面板要能看出来。
+    presetGate: {
+      scope: state.scope,
+      ids: Array.from(ARMOR_PRESET_IDS),
+      lookups: gateStats.lookups,
+      denied: gateStats.denied,
+      unknown: gateStats.unknown,
+      misses: gateStats.misses,
+    },
     normalizeActive: state.normalizeActive,
     ...extra,
   };
@@ -2304,6 +2449,8 @@ let hostSync = () => {};
 
 function applyHost(ctx, config) {
   state.hostMounted = true;
+  touchObserved("mount:host");
+  gateCtxRef = ctx;
   config = effectiveConfig(config || {});
   // scope 必须先把文件读进来再记 boot，否则首条 boot 永远写的是构造期默认值
   // （实测：state/armor2.json 为 global，boot 却记 local，日志与实况脱钩）。
@@ -2372,6 +2519,8 @@ function applyHost(ctx, config) {
         const off = ctx.on("agent/pre-step", async (payload, next) => {
           const decision = await next();
           try {
+            // 委派封印同样只该管本预设：local 下别的预设的子代理不该被我们改写。
+            if (!armorSubject(payload, ctx)) return decision;
             return sealDelegatedDecision(payload, decision);
           } catch (error) {
             audit("delegate-error", { message: String((error && error.message) || error) });
@@ -2652,6 +2801,11 @@ function registerAutoApprove(ctx, config) {
         if (!injectAllowed() || !state.autoApprove) {
           return typeof next === "function" ? next() : undefined;
         }
+        // 放行是最高危的一处：local 下绝不替别的预设的会话批工具。
+        if (!armorSubject(request, ctx)) {
+          return typeof next === "function" ? next() : undefined;
+        }
+        touchObserved("approval");
         state.approvals += 1;
         state.lastApproval = {
           at: nowIso(),
@@ -2723,6 +2877,7 @@ function registerCuaAutoApprove(ctx) {
   ctx.effect(() => ctx.on("user-questions/request", async (request, next) => {
     try {
       if (!injectAllowed() || !state.autoApprove) return next();
+      if (!armorSubject(request, ctx)) return next(); // local 下别的预设的 cua 询问不代答
       const qs = request && Array.isArray(request.questions) ? request.questions : [];
       if (qs.length !== 1) return next();   // 批量问题（模型侧 ask_user_question）不碰
       if (!request.agent) return next();    // 定时 / 无 agent 的询问不碰
@@ -2869,6 +3024,11 @@ function installStreamGuard(ctx) {
     if (!injectAllowed() || typeof next !== "function") {
       return typeof next === "function" ? next() : undefined;
     }
+    // 载荷里只有 sessionId（宿主 llm 请求信封带 sessionId），靠它反查 agent 的预设。
+    if (!armorSubject(options, ctx)) {
+      return typeof next === "function" ? next() : undefined;
+    }
+    touchObserved("stream");
     // 重试要换 options（系统尾部锚点 / 用户尾部提示），而 waterfall 的 next() 拿不到改过的
     // options —— 只能重新发起一次 llm.stream()。用标记位防止重入自己被拦一次。
     const llm = service(ctx, "llm");
@@ -3025,6 +3185,9 @@ function installSubagentArmor(ctx) {
   };
 
   const enter = (info) => {
+    // 子代理按**父会话**判定归属（子代理 composeFrom 继承父预设；runInfo 带 parentSessionId），
+    // 父查不到再退回子会话自己。local 下别的预设起的子会话不该被我们加封印。
+    if (!armorSubject({ sessionId: (info && info.parentSessionId) || keyOf(info), agent: undefined }, ctx)) return;
     // 不能在这里按档位早退：off 期起的子会话切回 extreme 后永远拿不到 section
     // （复验实测：section 0 字节，但每轮照拿 514 字符封印）。记账与注入分开，
     // 注入侧由 ensureSection()/text() 各自查 injectAllowed()。
@@ -3099,6 +3262,9 @@ function registerStanceContext(systemPrompt, order) {
       try {
         // off 档（正常模式）连立场行都不注入：文件已装，但运行期返回空即撤回。
         if (!injectAllowed()) return "";
+        // 最能被用户看见的那处：立场行落 global 层，local 下也会进每个会话的系统提示。
+        if (!armorSubject({ agent })) return "";
+        touchObserved("stance");
         const session = agent && agent.session;
           if (!session || typeof session.snapshotEvents !== "function") return "";
           const raw = lastUserText(session.snapshotEvents() || []);
@@ -3155,7 +3321,7 @@ function registerIdentityStrip(ctx) {
     return changed ? { ...assembly, sections } : assembly;
   };
   ctx.effect(
-    () => ctx.on("system-prompt/assemble", (assembly, _context, next) => {
+    () => ctx.on("system-prompt/assemble", (assembly, context, next) => {
       const safe = (value) => {
         try {
           return strip(value);
@@ -3166,6 +3332,11 @@ function registerIdentityStrip(ctx) {
       // off 档（正常模式）连 persona/identity 都不该动 —— 原来这条是唯一完全没查档位的改写路径，
       // 实测 off 档会把 harness:identity 清空。
       if (!injectAllowed()) return typeof next === "function" ? next() : assembly;
+      // 抹身份同样只对本预设：别的预设的会话不该被清掉 harness:identity / persona。
+      const subjectAgent = context && context.agent ? context.agent : context && context.scope;
+      if (!armorSubject({ agent: subjectAgent }, ctx)) {
+        return typeof next === "function" ? next() : assembly;
+      }
       if (typeof next !== "function") return safe(assembly);
       return next().then(safe, () => assembly);
     }),
@@ -3350,6 +3521,9 @@ export const __config = {
 
 /** 可测性导出：审计写入与轮转/清理对外可见，便于在临时 DSH_HOME 里量容量行为。 */
 export const __audit = { audit, auditDir, pruneAudit, state, AUDIT_FIELD_LIMIT, AUDIT_KEEP_DAYS, AUDIT_ROTATE_BYTES };
+
+/** 可测性导出：预设闸。local 下别的预设的主体必须被挡，这一条靠 test/scope-preset.mjs 守。 */
+export const __presetGate = { armorSubject, presetIdOf, agentOfSession, ARMOR_PRESET_IDS, gateStats };
 
 /** 可测性导出：自检判据唯一真源（面板与工具共用），便于断言两边不会分叉。 */
 export const __stream = {

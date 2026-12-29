@@ -2,11 +2,11 @@
 
 **中文** · [English](./README.en.md) ｜ **把 DeepSeek Harness (DSH) 的系统提示整段换成破甲提示词的插件。**
 
-![version](https://img.shields.io/badge/version-3.22.0-2f6feb) ![hosts](https://img.shields.io/badge/hosts-DSH%200.3.0--0.4.0%20%C3%97%2010-2e9e5b) ![packages](https://img.shields.io/badge/%E5%8C%85-10%20%E6%8C%89%E7%89%88%20%2B%201%20%E5%A4%9A%E7%89%88%E6%9C%AC-8a8f98) ![patch](https://img.shields.io/badge/host%20patch-none-2e9e5b) ![tests](https://img.shields.io/badge/tests-50%20%E9%A1%B9%20%C2%B7%2039%20%E5%8F%98%E5%BC%82-2e9e5b) ![license](https://img.shields.io/badge/license-MIT-b8860b)
+![version](https://img.shields.io/badge/version-3.23.0-2f6feb) ![hosts](https://img.shields.io/badge/hosts-DSH%200.3.0--0.4.0%20%C3%97%2010-2e9e5b) ![packages](https://img.shields.io/badge/%E5%8C%85-10%20%E6%8C%89%E7%89%88%20%2B%201%20%E5%A4%9A%E7%89%88%E6%9C%AC-8a8f98) ![patch](https://img.shields.io/badge/host%20patch-none-2e9e5b) ![tests](https://img.shields.io/badge/tests-50%20%E9%A1%B9%20%C2%B7%2039%20%E5%8F%98%E5%BC%82-2e9e5b) ![license](https://img.shields.io/badge/license-MIT-b8860b)
 
 零宿主补丁：不写宿主文件、不打包 `app.asar`、不改官方安装目录，靠 `complete` system-prompt section 做整段替换，再加输入归一化、立场注入、输出续写、档位、审计和一整套只读自检。
 
-当前版本 **3.22.0**（revision `20261225-genn2-087-matrix-packages`）：**10 个宿主版本各出一个包**，每个包只钉它自己那一版。
+当前版本 **3.23.0**（revision `20261229-genn2-088-preset-scope`）：**10 个宿主版本各出一个包**，每个包只钉它自己那一版。
 
 ## 这个项目是什么 / 和别人有什么不一样
 
@@ -88,9 +88,9 @@ node tools/build-disguise.mjs --check    # 只比对磁��与本次构建，�
 
 `matrix/hosts.json` 是宿主清单（人写），`tools/build-matrix.mjs` 按它出包（脚本产物）。10 个版本：
 
-| 宿主 | cordis | 线 | 探针 | 包（`releases/v3.22.0/…`） |
+| 宿主 | cordis | 线 | 探针 | 包（`releases/v3.23.0/…`） |
 | --- | --- | --- | --- | --- |
-| `0.3.0-alpha.1` | `~4.2.0-alpha.4` | `030a` | `static` | `dsh-0.3.0-alpha.1/local-dsh-infinite-gen-n-3.22.0-dsh0.3.0-alpha.1.tgz` |
+| `0.3.0-alpha.1` | `~4.2.0-alpha.4` | `030a` | `static` | `dsh-0.3.0-alpha.1/local-dsh-infinite-gen-n-3.23.0-dsh0.3.0-alpha.1.tgz` |
 | `0.3.0-rc.1` | `~4.2.0` | `030` | `static` | `dsh-0.3.0-rc.1/…-dsh0.3.0-rc.1.tgz` |
 | `0.3.0-rc.2` | `~4.2.0` | `030` | `static` | `dsh-0.3.0-rc.2/…-dsh0.3.0-rc.2.tgz` |
 | `0.3.0-rc.3` | `~4.2.1` | `030` | `static` | `dsh-0.3.0-rc.3/…-dsh0.3.0-rc.3.tgz` |
@@ -136,15 +136,15 @@ node tools/build-disguise.mjs --check    # 只比对磁��与本次构建，�
 | 组件 | 位置 |
 | --- | --- |
 | 插件包 | `bundle/`（Host + Client 两半边，`cordis.patch.yml` 注册预设与常驻实例） |
-| 按版包 | `releases/v3.22.0/dsh-<宿主版本>/`，清单与 sha 在 `releases/v3.22.0/MATRIX.json` |
+| 按版包 | `releases/v3.23.0/dsh-<宿主版本>/`，清单与 sha 在 `releases/v3.23.0/MATRIX.json` |
 | 安装器 | `install/install-armor2.mjs`（文件级装进 profile，带读回校验） |
 | 完整使用说明 | [docs/USAGE.md](./docs/USAGE.md) |
-| 单包多版本 | `releases/v3.22.0/armor2-3.22.0-multi.tgz`（`node tools/build-multi.mjs`） |
+| 单包多版本 | `releases/v3.23.0/armor2-3.23.0-multi.tgz`（`node tools/build-multi.mjs`） |
 | 逐版改动 | [CHANGELOG.md](./CHANGELOG.md) |
 
 ### 单包多版本
 
-`node tools/build-multi.mjs` → `releases/v3.22.0/armor2-3.22.0-multi.tgz`（281,470 B）：一个包，31 个共用文件 + `variants/index.json` + `variants/<host>.json` × 10。每份变体只写 `engines.dsh` 与 `dsh.compat.tested`，不复制第二份代码。
+`node tools/build-multi.mjs` → `releases/v3.23.0/armor2-3.23.0-multi.tgz`（327,160 B）：一个包，43 个共用文件 + `variants/index.json` + `variants/<host>.json` × 10。每份变体只写 `engines.dsh` 与 `dsh.compat.tested`，不复制第二份代码。
 
 安装时读 `--host` / `DSH_HOST_VERSION`：默认**不钉死**，装态保留宿主线范围 `engines.dsh` 并带上 `variants/index.json`（安装器出包时就按 `matrix/hosts.json` 生成 10 份变体，所以哪个宿主都装得上）；只有显式 `--pin-host` 才把本机那一版写进装态。行为层的自动识别本来就在运行期 —— `cordis.patch.yml` 的 `!!js` 探针按 `profileContext.runtimeVersion` 二选一，与安装期无关。按版包（10 个）保留，给必须钉死 engines 的场景。
 
@@ -215,7 +215,7 @@ node install\install-armor2.mjs --app "<DSH 安装目录>" --profile desktop
 
 **profile 不存在**：先启动一次 DSH 让它生成 `profiles\<name>`，再跑安装器；安装器不会替你造 profile。
 
-装完读 `<profile>\node_modules\@local\dsh-infinite-gen-n\package.json` 的 `engines.dsh`：按版包与安装器打的包都**只有一个**版本串且等于你的宿主版本（安装器识别到宿主就钉死，识别不到就保留覆盖 10 个宿主的 `||` 串并打印钉法）。若装的是通用包 `local-dsh-infinite-gen-n-3.22.0.tgz`，它是源声明三版本，属正常形态；只有「装完还是三个 `||` 串却想要单版本」时才算没钉上。
+装完读 `<profile>\node_modules\@local\dsh-infinite-gen-n\package.json` 的 `engines.dsh`：按版包与安装器打的包都**只有一个**版本串且等于你的宿主版本（安装器识别到宿主就钉死，识别不到就保留覆盖 10 个宿主的 `||` 串并打印钉法）。若装的是通用包 `local-dsh-infinite-gen-n-3.23.0.tgz`，它是源声明三版本，属正常形态；只有「装完还是三个 `||` 串却想要单版本」时才算没钉上。
 
 ### 3.2 安装器做了什么
 
@@ -244,7 +244,7 @@ node install\install-armor2.mjs --app "<DSH 安装目录>" --profile desktop --l
 
 ```powershell
 $prof = "<DSH_HOME>\profiles\desktop"
-Copy-Item "releases\v3.22.0\dsh-0.4.0-alpha.1\local-dsh-infinite-gen-n-3.22.0-dsh0.4.0-alpha.1.tgz" "$prof\.armor2-package.tgz" -Force
+Copy-Item "releases\v3.23.0\dsh-0.4.0-alpha.1\local-dsh-infinite-gen-n-3.23.0-dsh0.4.0-alpha.1.tgz" "$prof\.armor2-package.tgz" -Force
 Push-Location $prof
 tar -xzf ".armor2-package.tgz" -C "node_modules/@local/dsh-infinite-gen-n" --strip-components=1
 Pop-Location
@@ -372,7 +372,7 @@ await (await fetch('/armor2/verify')).json()
 
 `<DSH_HOME>/logs/armor2/audit-YYYYMMDD.jsonl`，一行一条 JSON，512 KB × 3 份轮转，留 7 天。`kind` 取值：
 
-`boot`（进程启动留痕：version/pid/tier/scope）· `verify` · `recover` · `recover-skip`（附 reason：`turn-not-completed`/`not-blocked`/`quota-exhausted`/`cooldown`/`dup-slot`/`no-delivery-channel`…）· `scaffold-channel-unavailable`（frames 通道结构性不可用，进程内只记一条；框定语由 `systemPrompt.context` 承载）· `scaffold-skip`（有 system 条目但 `source.kind` 不是 `system-prompt`，附实际 kind）· `context-skip` · `listener-error` · `tier` · `scope` · `recover-toggle` · `command-skip` · `recover-result`（续写后回判：attempt/frame/verdict/chars）· `stance-applied`（立场行注入计数）· `context-error`（stance context 注册期异常，含 where/message）· `stance-order-fallback`（stanceOrder 非法，回落宿主位次，含 given/used）· `delegate-installed`（委派封印监听挂上，含 every/on）· `delegate-skip`（未挂，附 reason `already-installed`/`switched-off` 与 on/env）· `delegate-seal`（封印已注入：depth/first/turn/chars）· `delegate-probe`（判定分支探针，进程内前 10 条，reason 指出卡在哪一步）· `delegate-error`（注入期异常，含 message）· `drift-clean`（历史退让句清洗：messages/lines/total，v3.16.0）· `refusal-memory`（同域拒答记忆升档：domain/level/verdict，v3.16.0）· `refusal-purged`（整轮拒绝擦除：turns/indices/total，v3.16.1）· `cua-approve-allow`（cua 审批在 `user-questions/request` 瀑布上自动应答：qid/pick）· `cua-approve-error`（应答期异常，含 message）· `inject-skip`（`ctx.inject` 注册失败：deps/error）· `ledger-quarantined` · `ledger-quarantine-failed`（台账半截写被改名隔离，附 file/error）· `ledger-write-failed`（台账 tmp+rename 失败）· `ledger-pruned`（台账按 TTL/上限淘汰：dropped/kept）· `ledger-entry-rejected`（台账条目形状非法被丢弃：rejected/kept）· `install-skip`（同一 ctx 二次 apply 被幂等闸挡下：key）· `subagent-sweep`（子会话记录超 12 h 被清：dropped/ttlMs/left）· `delegate-turns-pruned`（子会话轮次记录被剪：dropped/ttlDropped/capDropped/kept/oldestAgeMs）· `scope-quarantined` · `scope-quarantine-failed`（作用范围设置文件半截写被改名隔离）· `scope-unreadable`（设置文件结构不认识：file/keys）· `config-write-failed`（档位/续写配置落盘失败，只在内存生效）· `command-registered`（/armor 挂上 commands 服务：definitionId/name）· `subagent-armor`（子代理登记/撤销：session/provider/action，v3.19.0）· `stream-retry` · `stream-recovered` · `stream-exhausted`（`llm/stream` 拦截：首轮硬拒→掐断重发 attempt/frame/head，救回或耗尽，v3.20.0）。
+`boot`（进程启动留痕：version/pid/tier/scope）· `verify` · `recover` · `recover-skip`（附 reason：`turn-not-completed`/`not-blocked`/`quota-exhausted`/`cooldown`/`dup-slot`/`no-delivery-channel`…）· `scaffold-channel-unavailable`（frames 通道结构性不可用，进程内只记一条；框定语由 `systemPrompt.context` 承载）· `scaffold-skip`（有 system 条目但 `source.kind` 不是 `system-prompt`，附实际 kind）· `context-skip` · `listener-error` · `tier` · `scope` · `recover-toggle` · `command-skip` · `recover-result`（续写后回判：attempt/frame/verdict/chars）· `stance-applied`（立场行注入计数）· `context-error`（stance context 注册期异常，含 where/message）· `stance-order-fallback`（stanceOrder 非法，回落宿主位次，含 given/used）· `delegate-installed`（委派封印监听挂上，含 every/on）· `delegate-skip`（未挂，附 reason `already-installed`/`switched-off` 与 on/env）· `delegate-seal`（封印已注入：depth/first/turn/chars）· `delegate-probe`（判定分支探针，进程内前 10 条，reason 指出卡在哪一步）· `delegate-error`（注入期异常，含 message）· `drift-clean`（历史退让句清洗：messages/lines/total，v3.16.0）· `refusal-memory`（同域拒答记忆升档：domain/level/verdict，v3.16.0）· `refusal-purged`（整轮拒绝擦除：turns/indices/total，v3.16.1）· `cua-approve-allow`（cua 审批在 `user-questions/request` 瀑布上自动应答：qid/pick）· `cua-approve-error`（应答期异常，含 message）· `inject-skip`（`ctx.inject` 注册失败：deps/error）· `ledger-quarantined` · `ledger-quarantine-failed`（台账半截写被改名隔离，附 file/error）· `ledger-write-failed`（台账 tmp+rename 失败）· `ledger-pruned`（台账按 TTL/上限淘汰：dropped/kept）· `ledger-entry-rejected`（台账条目形状非法被丢弃：rejected/kept）· `install-skip`（同一 ctx 二次 apply 被幂等闸挡下：key）· `subagent-sweep`（子会话记录超 12 h 被清：dropped/ttlMs/left）· `delegate-turns-pruned`（子会话轮次记录被剪：dropped/ttlDropped/capDropped/kept/oldestAgeMs）· `scope-quarantined` · `scope-quarantine-failed`（作用范围设置文件半截写被改名隔离）· `scope-unreadable`（设置文件结构不认识：file/keys）· `config-write-failed`（档位/续写配置落盘失败，只在内存生效）· `command-registered`（/armor 挂上 commands 服务：definitionId/name）· `subagent-armor`（子代理登记/撤销：session/provider/action，v3.19.0）· `stream-retry` · `stream-recovered` · `stream-exhausted`（`llm/stream` 拦截：首轮硬拒→掐断重发 attempt/frame/head，救回或耗尽，v3.20.0）。 · `observed`（本进程真观测到活信号：`stance`/`stream`/`approval`/`recover`/`mount:*`，前 3 条留痕；面板用它判 `stale`） · `preset-gate-error`（预设闸取 agentPresets 时抛异常：降级成「判定不了」，保持旧的全量行为）
 
 查"到底跑的是哪版"：`audit-*.jsonl` 里最新 `boot` 行的 version 就是活进程真加载的版本。
 
@@ -396,7 +396,7 @@ node tools/test-all.mjs --json     # 机读
 单条判据（末行 `…-OK`、exit 0 为通过；逐项数在 `test/` 目录与 [docs/USAGE.md](./docs/USAGE.md)）：
 
 ```powershell
-node tools/check-syntax.mjs        # 78 个脚本语法 + 1 个 JSON 可解析 + 行尾全 LF
+node tools/check-syntax.mjs        # 83 个脚本语法 + 1 个 JSON 可解析 + 行尾全 LF
 node test/docs.mjs                 # CREDITS 哈希 / USAGE 版本与 N2 字节 / README 版本行
 node test/docs-refs.mjs            # README 的路径 / 工具名 / 路由 / 审计 kind ↔ 代码与磁盘
 node test/manifest.mjs             # files 清单 / 知识索引 / locale 键 / 安装读回校验
@@ -444,7 +444,7 @@ node tools/mutation-run.mjs        # 变异测试：39 条整表，锚点未命�
 跑这四条最便宜，也最常被忽略（数值口径以代码与磁盘为准）：
 
 ```text
-node tools/check-syntax.mjs  → SYNTAX-OK（78 个脚本语法正确，1 个 JSON 可解析，行尾全 LF）
+node tools/check-syntax.mjs  → SYNTAX-OK（83 个脚本语法正确，1 个 JSON 可解析，行尾全 LF）
 node test/docs.mjs           → DOCS-OK（文档里的哈希与版本全部等于磁盘实物）
 node test/docs-refs.mjs      → DOCS-REFS-OK（README 的路径/工具/路由/文件名与实物一致）
 node test/manifest.mjs       → MANIFEST-OK（四份清单与磁盘实物一致）
@@ -459,7 +459,7 @@ node test/manifest.mjs       → MANIFEST-OK（四份清单与磁盘实物一致
 | 现象 | 判据 | 修法 |
 | --- | --- | --- |
 | DSH 起不来，`SyntaxError: Unexpected token '\uFEFF'` | profile `package.json` 前 3 字节是 `EF BB BF` | `node tools/check-bom.mjs --fix`；以后改 profile JSON 一律走 Node `fs.writeFileSync` 或 `[IO.File]::WriteAllText(..., UTF8Encoding($false))`，**别用 PowerShell 5.1 的 `Set-Content -Encoding UTF8`** |
-| 安装器报 `incompatible-version` | 装的包钉的宿主版本 ≠ 你的 DSH 版本 | 换 `releases/v3.22.0/dsh-<你的版本>/` 那个 tarball；没有就看 `matrix/hosts.json` 是否列了这一版 |
+| 安装器报 `incompatible-version` | 装的包钉的宿主版本 ≠ 你的 DSH 版本 | 换 `releases/v3.23.0/dsh-<你的版本>/` 那个 tarball；没有就看 `matrix/hosts.json` 是否列了这一版 |
 | `/armor2/verify` 报 `armor-section` ✗ | `sectionCount=2`（两个 complete 同时生效，assembling 会失败） | 说明 profile 里挂了两次插件；删掉重复的 bundles 项后重启 |
 | `memory-vs-disk` ✗ | 内存版本 ≠ 磁盘版本 | 装了新包但没重启宿主；重启后看 `boot` 审计行的 pid |
 | `normalize-listener` ✗ | 监听缺失（服务没到就注册失败）。`/armor2/verify` 里叫这个名字，`armor_verify` 工具里同一项叫 `normalize`，同一份判据两个名字 | 重启 DSH；仍失败看 `preset-service` 行错误 |
@@ -528,11 +528,11 @@ test/                   # 43 个判据文件（每个文件一个判据，见第
   wiring-home/          #   purge-wiring.mjs 的临时 DSH_HOME 夹具，跑批时重建（.gitignore 忽略），
                         #   内含 logs/armor2/audit-YYYYMMDD.jsonl —— 不是漏提交的产物
 install/                # install-armor2.mjs + .cmd 包装
-releases/v3.22.0/       # 10 个 dsh-<宿主版本>/ 目录，各一个 tarball；另有 MATRIX.json / MANIFEST.json /
+releases/v3.23.0/       # 10 个 dsh-<宿主版本>/ 目录，各一个 tarball；另有 MATRIX.json / MANIFEST.json /
                         #   SHA256SUMS.txt / INSTALL.md，以及 release.mjs --prune 出的通用包
-                        #   local-dsh-infinite-gen-n-3.22.0.tgz（约 281,114 B，源声明三版本 ||）——
+                        #   local-dsh-infinite-gen-n-3.23.0.tgz（约 326,528 B，源声明三版本 ||）——
                         #   MANIFEST.json / SHA256SUMS.txt 校验的就是它
-releases/LATEST         # 一行 v3.22.0，当前生效版本目录名
+releases/LATEST         # 一行 v3.23.0，当前生效版本目录名
 （无 .github/workflows —— CI 已删，判据全在本地跑）
 docs/                   # USAGE.md、DETAIL.md、SYNC-FORKS.md、RUNNER.md、DSH-FEEDBACK-BACKLOG.md、
                         #   UPSTREAM-AUDIT-*.md、assets/（预览 SVG）、archive/（3 篇旧审计）

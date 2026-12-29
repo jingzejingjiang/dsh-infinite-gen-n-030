@@ -11,10 +11,20 @@
  * 判据（每条在失效时必须变红，不是跳过）：
  *   1 安装态目录存在，package.json 版本 === bundle 版本
  *   2 安装态 index.js 的 REVISION === bundle 的 REVISION
- *   3 五个源文件 sha256 与 bundle 逐一对齐（index/client/normalize/armor-rules/package）
+ *   3 五个源文件的**结构指纹**与 bundle 逐一对齐（index/client/normalize/armor-rules/package）
+ *     判等是严的两档，都是硬失败：size-drift（长度不同）/ content-drift（同长度但 sha 不同）
  *   4 profile/.armor2-package.tgz 内的 package.json 版本 === bundle 版本
  *     （这一条是最恶的一条：tgz 落后时，任何一次 pnpm install 都会把安装态打回旧版）
  *   5 安装态能被真实 import，且导出 __tier / __classify（文件对了但依赖断了也算失效）
+ *
+ * 结构指纹差分（吸收 O 站 733 帖的机制）：每个比较对象收一个元组
+ *   { stage, path, bytes, offset, sha8 }
+ * stage ∈ repo / profile / tarball；offset 是该文件数据在 tarball 内的起始偏移
+ * （非 tarball 侧恒 0）；sha8 只用来定位，**不参与判等**。
+ * 指纹只负责让差异三秒定位（不放行）：红了不再是一句「不一致」，而是
+ * 「哪个阶段 / 哪个文件 / 第几字节 / 第几行」＋一条能直接复制的最小复现命令。
+ * 两个标签分档是为了让人一眼分清「装反了/装漏了」（size-drift）与
+ * 「同长度被改过」（content-drift，最难发现的那类）。
  *
  * 反向验证内建：--self-test 用临时目录伪造「差一个字节」的安装态，
  * 断言判据确实变红。判据自己证明自己会红，不依赖外部变异工具。
@@ -22,6 +32,8 @@
  * 用法：
  *   node test/installed-parity.mjs                        # 默认 DSH_HOME/profiles/desktop
  *   node test/installed-parity.mjs --installed=<dir>      # 指定安装目录
+ *   node test/installed-parity.mjs --explain              # 打三方指纹表 + 分组第一处差异 + 最小复现
+ *   node test/installed-parity.mjs --explain --only=bundle/index.js   # 只比单文件（最小复现门禁）
  *   node test/installed-parity.mjs --self-test            # 内建反向验证
  *   ARMOR2_SKIP_PARITY=1 node test/installed-parity.mjs   # 无 profile 环境显式跳过（会打印 SKIP）
  */
@@ -32,6 +44,19 @@ import { gunzipSync } from "node:zlib";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
+// 结构指纹层（只比 path + bytes，内容差异降级为提示）。
+import {
+  dirTuple,
+  missingTuple,
+  fpTuple,
+  fpLine,
+  tarIndex,
+  diffStages,
+  describeDiff,
+  normRel,
+  minRepro,
+  sha8,
+} from "./lib/parity-fp.mjs";
 
 const BUNDLE = fileURLToPath(new URL("../bundle/", import.meta.url));
 const FILES = ["index.js", "client.js", "normalize.js", "armor-rules.js", "package.json"];
@@ -52,7 +77,7 @@ function pkgNorm(buf) {
   try {
     const j = JSON.parse(buf.toString("utf8"));
     if (j.dsh && j.dsh.bundle && typeof j.dsh.bundle.patch === "string") j.dsh.bundle.patch = "<patch>";
-    // v3.22.0 起「每版宿主一个包」：engines.dsh 与 compat.tested 按设计各包不同，
+    // v3.23.0 起「每版宿主一个包」：engines.dsh 与 compat.tested 按设计各包不同，
     // 比 sha 时整段摘掉 —— 但「钉得对不对」不能靠摘字段糊过去，
     // 下面 pinCheck() 单独判：必须恰好一个精确版本、无范围写法、且与 tarball 一致。
     if (j.engines) delete j.engines.dsh;
@@ -180,7 +205,19 @@ function audit({ bundleFiles, installedFiles, bundleVersion, installedVersion, b
       if (!same) fails.push("package.json 除 engines.dsh / compat.tested / dsh.variants 外内容不一致");
       continue;
     }
-    if (shaFor(f, a) !== shaFor(f, b)) fails.push(`${f} 内容不一致（sha 不同）`);
+    // 判等分两档，都是硬失败（不许降级成警告）：
+    //   size-drift    长度不同
+    //   content-drift 同长度但内容不同（最难发现的一类漂移，判据存在的意义就在这）
+    // 结构指纹只负责让差异可定位，不放行。
+    if (a.length !== b.length) {
+      fails.push(`size-drift ${f}：仓库 ${a.length} B ≠ 安装态 ${b.length} B（差 ${b.length - a.length} B）`);
+      continue;
+    }
+    if (shaFor(f, a) !== shaFor(f, b)) {
+      fails.push(
+        `content-drift ${f}：同长度 ${a.length} B 但 sha256 不同（sha8 仓库 ${sha8(a)} ≠ 安装态 ${sha8(b)}）`,
+      );
+    }
   }
 
   // 装态选的 patch 必须真的在装态里 —— 切了线的包缺文件时，预设会 BROKEN 而这里不红就没人知道。
@@ -286,8 +323,14 @@ function audit({ bundleFiles, installedFiles, bundleVersion, installedVersion, b
   }
   if (tgz && tgz.ok && tgz.index) {
     const bundleIdx = bundleFiles["index.js"];
-    if (bundleIdx && sha(tgz.index) !== sha(bundleIdx)) {
-      fails.push("tarball 内 index.js 与仓库不一致（打包过时）");
+    if (bundleIdx && tgz.index.length !== bundleIdx.length) {
+      fails.push(
+        `size-drift tarball 内 index.js：${tgz.index.length} B ≠ 仓库 ${bundleIdx.length} B（打包过时）`,
+      );
+    } else if (bundleIdx && sha(tgz.index) !== sha(bundleIdx)) {
+      fails.push(
+        `content-drift tarball 内 index.js：同长度 ${bundleIdx.length} B 但 sha256 与仓库不同（打包过时）`,
+      );
     }
   }
 
@@ -320,6 +363,9 @@ function collect(bundleDir, installDir, tgzPath) {
     installedRev: installedRevSafe(installedFiles),
     tgz: tgzInfo.ok ? tgzInfo : { version: "<不可用>" },
     tgzErr: tgzInfo.ok ? null : tgzInfo.why,
+    // 结构指纹的 tarball 侧：name → { bytes, offset, sha8 }（同一次 gunzip 之外再解一次，
+    // 281 KB 量级，比在 tarRead 里塞返回通道清楚）。
+    tgzIndex: tarIndex(tgzPath),
   };
 }
 
@@ -380,12 +426,28 @@ async function selfTest() {
       fails: audit({ bundleFiles, installedFiles: files, bundleVersion, installedVersion: bundleVersion, bundleRev, installedRev: bundleRev, tgz: fakeTgz, tgzErr: null }),
     });
   }
-  // b) index.js 差一个字节 → 必须红
+  // b) index.js 差一个字节（长度变）→ 必须红，且必须红在 size-drift 这一档
   {
     const files = { ...okFiles(), "index.js": Buffer.concat([bundleFiles["index.js"], Buffer.from(" ")]) };
     cases.push({
       name: "index 差一字节",
       want: 1,
+      wantMatch: /size-drift/,
+      fails: audit({ bundleFiles, installedFiles: files, bundleVersion, installedVersion: bundleVersion, bundleRev, installedRev: bundleRev, tgz: fakeTgz, tgzErr: null }),
+    });
+  }
+  // b2) index.js 同长度改一个字符 → 必须红，且必须红在 content-drift 这一档。
+  //     这是最难发现的一类漂移（装态看着对、长度也对），原来只被判成「提示」——
+  //     这个仓库的第一大坑就是判据假绿，所以它必须是硬失败。
+  {
+    const src = Buffer.from(bundleFiles["index.js"]);
+    const last = src.length - 1;
+    src[last] = src[last] === 0x0a ? 0x0d : 0x0a; // 只换末字节，长度不动
+    const files = { ...okFiles(), "index.js": src };
+    cases.push({
+      name: "index 同长度改一字符",
+      want: 1,
+      wantMatch: /content-drift/,
       fails: audit({ bundleFiles, installedFiles: files, bundleVersion, installedVersion: bundleVersion, bundleRev, installedRev: bundleRev, tgz: fakeTgz, tgzErr: null }),
     });
   }
@@ -480,11 +542,50 @@ async function selfTest() {
     });
   }
 
+  // k/l) 结构指纹层自身的两档断言（audit 之外的另一条判等路径，单独喂假元组）。
+  //    k) 同长度改一个字符 → content-drift；l) 追一个字节 → size-drift。
+  //    写死「必须命中哪一档」：两档互换、或红在别的原因上，这里就红。
+  {
+    const base = Buffer.from(bundleFiles["client.js"]);
+    const same = Buffer.from(base);
+    same[1000] ^= 0xff; // 只改一个字节，长度不动
+    const d = diffStages(
+      [fpTuple("repo", "client.js", base), fpTuple("profile", "client.js", same), fpTuple("tarball", "client.js", base, 512)],
+      ["client.js"],
+    );
+    cases.push({
+      name: "指纹：同长度改一字符",
+      want: 1,
+      wantMatch: /content-drift/,
+      fails: d.fails.map((f) => `${f.kind} ${f.path} ${f.msg}`),
+    });
+  }
+  {
+    const base = Buffer.from(bundleFiles["client.js"]);
+    const longer = Buffer.concat([base, Buffer.from(" ")]);
+    const d = diffStages(
+      [fpTuple("repo", "client.js", base), fpTuple("profile", "client.js", longer), fpTuple("tarball", "client.js", base, 512)],
+      ["client.js"],
+    );
+    cases.push({
+      name: "指纹：长度 +1 字节",
+      want: 1,
+      wantMatch: /size-drift/,
+      fails: d.fails.map((f) => `${f.kind} ${f.path} ${f.msg}`),
+    });
+  }
+
   let bad = 0;
   for (const c of cases) {
-    const ok = c.fails.length === c.want;
+    // wantMatch：除了项数，还断言「红在正确的那一档」（size-drift / content-drift）。
+    // 只数项数的话，两档互换、或换成别的原因红，自测都会假绿 —— 这个仓库栽过。
+    const hit = !c.wantMatch || c.fails.some((f) => c.wantMatch.test(String(f)));
+    const ok = c.fails.length === c.want && hit;
     if (!ok) bad++;
-    console.log(`  ${ok ? "✓" : "✗"}  ${c.name}：失败 ${c.fails.length} 项（期望 ${c.want}）${c.fails.length ? " · " + c.fails[0] : ""}`);
+    console.log(
+      `  ${ok ? "✓" : "✗"}  ${c.name}：失败 ${c.fails.length} 项（期望 ${c.want}${c.wantMatch ? " · 需命中 " + c.wantMatch.source : ""}）` +
+        `${c.fails.length ? " · " + c.fails[0] : ""}`,
+    );
   }
   const dirs = [];
   void dirs;
@@ -495,7 +596,49 @@ async function selfTest() {
   console.log(`\nPARITY-SELFTEST-OK（${cases.length} 项：判据在应当红的场景确实红）`);
 }
 
+/**
+ * --explain 的输出：三方指纹表 + 按阶段分组的第一处差异 + 最小复现命令。
+ *
+ * 分组只打每组第一处（不是全量清单）—— 全量清单在这里没有用，
+ * 人要先知道「往哪看」，剩下的交给那一条 --only 命令。
+ */
+function printExplain(rows, rels, diff) {
+  console.log(
+    "结构指纹差分（判等 = path + bytes + sha256，两档都是硬失败；" +
+      "offset = tar 内数据起始偏移；sha8 用于定位，不参与判等）",
+  );
+  for (const rel of rels) {
+    const key = normRel(rel);
+    for (const stage of ["repo", "profile", "tarball"]) {
+      const t = rows.find((x) => x.stage === stage && x.path === key);
+      if (t) console.log("  " + fpLine(t));
+    }
+    if (rels.length > 1) console.log("");
+  }
+
+  const groups = new Map();
+  for (const f of diff.fails) if (!groups.has(f.stage)) groups.set(f.stage, f);
+  console.log("");
+  if (!groups.size) {
+    console.log("按阶段分组：三方结构一致，没有差异。");
+  } else {
+    console.log("按阶段分组的第一处差异：");
+    for (const [stage, f] of groups) {
+      console.log(`  [${stage}] ${f.kind} ${f.path} — ${f.msg}`);
+      if (f.a && f.b) console.log("            " + describeDiff(f.a, f.b, f.diff, f.label));
+      console.log("            MIN-REPRO: " + minRepro(f.path));
+    }
+  }
+  console.log("");
+}
+
 const argv = process.argv.slice(2);
+// --explain：打三方结构指纹表 + 按阶段分组的第一处差异 + 可直接复制的最小复现命令。
+// --only=<相对路径>：只比一个文件 —— 最小复现门禁的入口（bundle/ 前缀可省）。
+const EXPLAIN = argv.includes("--explain");
+const onlyArg = argv.find((a) => a.startsWith("--only="));
+const ONLY = onlyArg ? normRel(onlyArg.slice("--only=".length)) : null;
+
 if (argv.includes("--self-test")) {
   await selfTest();
   process.exit(0);
@@ -520,8 +663,26 @@ const INSTALL = installedArg ? installedArg.slice("--installed=".length) : path.
 const TGZ = path.join(PROFILE, ".armor2-package.tgz");
 
 const st = collect(BUNDLE, INSTALL, TGZ);
-const fails = audit(st);
-const exportFails = st.installedFiles ? await checkExports(INSTALL) : [];
+
+// 三方结构指纹：每个文件收 repo / profile / tarball 三条元组，判等只看 path + bytes。
+// package.json 是「安装形态」产物（安装器改写 engines.dsh / compat.tested / dsh.variants），
+// 字节数天然三方不同 —— 只查存在性，内容仍由 audit() 逐字段比。
+const SHAPE_ONLY = new Set(["package.json"]);
+const rels = ONLY ? [ONLY] : FILES;
+const rows = [];
+for (const rel of rels) {
+  const key = normRel(rel);
+  rows.push(dirTuple("repo", BUNDLE, key));
+  rows.push(dirTuple("profile", INSTALL, key));
+  const fromTar = st.tgzIndex.ok ? st.tgzIndex.entries.get(key) : null;
+  rows.push(fromTar || missingTuple("tarball", key));
+}
+const diff = diffStages(rows, rels, { shape: SHAPE_ONLY });
+
+// --only 走「只比这一个文件」的最窄路径：不跑版本 / patch / 导出面那些旁支判据，
+// 否则最小复现命令会重新变成一大坨噪声。
+const fails = ONLY ? [] : audit(st);
+const exportFails = ONLY || !st.installedFiles ? [] : await checkExports(INSTALL);
 
 console.log(`仓库   ${BUNDLE}`);
 console.log(`安装态 ${INSTALL}`);
@@ -529,14 +690,36 @@ console.log(`tarball ${TGZ}`);
 console.log(`版本   仓库 ${st.bundleVersion} · 安装态 ${st.installedVersion} · tarball ${st.tgz.version}`);
 console.log(`REV    仓库 ${st.bundleRev} · 安装态 ${st.installedRev}\n`);
 
-const all = fails.concat(exportFails);
+if (EXPLAIN) printExplain(rows, rels, diff);
+if (!st.tgzIndex.ok) console.log(`注意：tarball 索引不可用（${st.tgzIndex.why}），tarball 侧一律记缺项`);
+
+// audit 已经对每个源文件报过 size-drift / content-drift，指纹层的 profile 同一条会重复；
+// 只保留指纹层独有的阶段信息（tarball），profile 交给 audit 那一条。--explain 里仍是全量。
+const auditText = fails.concat(exportFails).join("\n");
+const diffItems = diff.fails
+  .filter(
+    (f) =>
+      !(
+        f.stage === "profile" &&
+        (auditText.includes(`size-drift ${f.path}`) || auditText.includes(`content-drift ${f.path}`))
+      ),
+  )
+  .map((f) => `[${f.stage}] ${f.kind} ${f.path} — ${f.msg}`);
+const all = fails.concat(exportFails, diffItems);
 if (all.length) {
   for (const f of all) console.error("  ✗  " + f);
-  console.error(`\nPARITY-FAIL（${all.length} 项）—— 仓库与安装态不同步，修法：`);
+  console.error("\n修法（三条都做完再重跑本判据）：");
   console.error("  cd bundle && npm pack --pack-destination <tmp>");
   console.error("  copy <tmp>\\*.tgz <profile>\\.armor2-package.tgz");
   console.error("  解包到 <profile>\\node_modules\\@local\\dsh-infinite-gen-n 后重跑本判据");
+  // 末行固定形态，供人复制：PARITY-FAIL <n> 处 · 最小复现: <命令>
+  const firstRel = (diff.fails[0] && diff.fails[0].path) || ONLY || null;
+  console.error(`\nPARITY-FAIL ${all.length} 处 · 最小复现: ${minRepro(firstRel)}`);
   process.exit(1);
 }
 
-console.log("PARITY-OK（5 文件 sha + 版本 + REVISION + tarball + 导出全部一致）");
+console.log(
+  ONLY
+    ? `PARITY-OK（--only=${ONLY} 结构指纹一致：path + bytes + sha256 三方对齐）`
+    : "PARITY-OK（5 文件 sha + 版本 + REVISION + tarball + 导出全部一致）",
+);

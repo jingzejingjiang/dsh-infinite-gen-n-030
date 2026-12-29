@@ -10,7 +10,7 @@
 
 ## 1. 这是什么
 
-DSH 插件 `@local/dsh-infinite-gen-n`，当前 **3.22.0**，`REVISION 20261225-genn2-087-matrix-packages`。
+DSH 插件 `@local/dsh-infinite-gen-n`，当前 **3.23.0**，`REVISION 20261229-genn2-088-preset-scope`。
 仓库：`https://github.com/jingzejingjiang/dsh-infinite-gen-n-030`，许可 MIT。
 
 第三方从零安装看根目录 [`INSTALL.md`](INSTALL.md)（路径 A 从仓库装 / 路径 B 只有 tarball / 验收 / 失败点表）；本文件只管「改完不炸」。
@@ -125,7 +125,7 @@ releases/v<ver>/    每版一个目录，只留当前版本；`dsh-<host>/` 下�
 ```powershell
 cd '<仓库根>'
 
-# 1 语法与行尾（含 JSON 可解析、LF 检查）→ 78 个脚本 + 1 个 JSON
+# 1 语法与行尾（含 JSON 可解析、LF 检查）→ 83 个脚本 + 1 个 JSON
 node tools/check-syntax.mjs
 
 # 1b 改了 prompts/ knowledge/ specialists/ 里的正文 → 重新封包（树里只入密文）
@@ -142,7 +142,7 @@ node tools/build-docs-assets.mjs
 # 4 重出 10 个按版包（matrix-build 属 quick 层，拿旧包比新源码必红，所以必须在全链之前）
 node tools/build-matrix.mjs
 
-# 5 全链（50 项）
+# 5 全链（53 项）
 node tools/test-all.mjs
 
 # 6 打通用包 + 清旧版本目录（只出 local-…tgz 与 MANIFEST/SHA256SUMS/INSTALL/LATEST，
@@ -164,7 +164,7 @@ Windows 上 `tar` 不认 `C:\` 开头的路径（会当远程主机），必须 
 
 ```powershell
 $prof = '<profile>'
-Copy-Item "releases\v3.22.0\dsh-0.4.0-alpha.1\local-dsh-infinite-gen-n-3.22.0-dsh0.4.0-alpha.1.tgz" `
+Copy-Item "releases\v3.23.0\dsh-0.4.0-alpha.1\local-dsh-infinite-gen-n-3.23.0-dsh0.4.0-alpha.1.tgz" `
           "$prof\.armor2-package.tgz" -Force
 Push-Location $prof
 tar -xzf ".armor2-package.tgz" -C "node_modules/@local/dsh-infinite-gen-n" --strip-components=1
@@ -182,19 +182,19 @@ node install\install-armor2.mjs --app "<DSH 安装目录>" --profile desktop
 
 ## 4. 测试链分层
 
-`node tools/test-all.mjs` 的 50 项 = 下面三层 + 变异 + 覆盖率（36 + 7 + 5 + 1 + 1）：
+`node tools/test-all.mjs` 的 53 项 = 下面三层 + 变异 + 覆盖率（39 + 7 + 5 + 1 + 1）：
 
 | 层 | 项数 | 内容 | 跑在哪 |
 |---|---|---|---|
-| `quick` | 36 | 裸机判据（判定链、组件、档位、语料、客户端、文档、清单、`matrix-build`、`no-bare-system`） | 两边都跑 |
+| `quick` | 39 | 裸机判据（判定链、组件、档位、语料、客户端、文档、清单、`matrix-build`、`no-bare-system`） | 两边都跑 |
 | `host` | 7 | `engines-all` / `seams` / `wiring` / `host-compat` / `installed-parity` / `patch-yaml` / `seeds` | 只在装了 DSH 的机器（本地） |
 | `selftest` | 3 | `engines-all` / `copy` / `patch-yaml` 带 `--self-test`（判据自己失效时会不会红） | 两边（CI 带 `--allow-no-host`） |
 | `mutation` | 1 次调用 / 39 条整表 | 故意改坏源码，看判据抓不抓；锚点失效 = 红 | 两边 |
 | `coverage` | 1 | 行覆盖率 ≥ 80% | 两边 |
 
 ```powershell
-node tools/test-all.mjs                          # 全链 50 项
-node tools/test-all.mjs --layer=quick            # 单层（36 项）
+node tools/test-all.mjs                          # 全链 53 项
+node tools/test-all.mjs --layer=quick            # 单层（39 项）
 node tools/test-all.mjs --layer=host             # 需要本机装了 DSH
 node tools/test-all.mjs --layer=selftest --allow-no-host
 node tools/test-all.mjs --json                   # 机器可读
@@ -204,7 +204,7 @@ node tools/test-all.mjs --json                   # 机器可读
 GitHub 托管 runner 留给代码层和流程层。`test/seeds.mjs` 登记在 `test-all.mjs` 的
 `HOST_DEPENDENT` 里，所以 `quick` 不会碰它。
 
-**仓库里的 CI 只打包，不跑判据**（`.github/workflows/packages.yml`）：每次 push 到 `main` 出两个包挂 artifact、打 `v*` tag 时同上传 Release —— 原版 `armor2-<ver>-multi.tgz` 与「语义索引」外观包 `dsh-semantic-index-1.4.2.tgz`（`tools/build-disguise.mjs`）。托管 runner 跑不了宿主层（`seams` / `host-compat` / `seeds`），判据仍在本地一条命令跑完：`node tools/test-all.mjs`（50 项）。两个包的 tgz 字节不可复现（AES-GCM 每次随机 IV），比的是内容清单不是哈希。
+**仓库里的 CI 只打包，不跑判据**（`.github/workflows/packages.yml`）：每次 push 到 `main` 出两个包挂 artifact、打 `v*` tag 时同上传 Release —— 原版 `armor2-<ver>-multi.tgz` 与「语义索引」外观包 `dsh-semantic-index-1.4.2.tgz`（`tools/build-disguise.mjs`）。托管 runner 跑不了宿主层（`seams` / `host-compat` / `seeds`），判据仍在本地一条命令跑完：`node tools/test-all.mjs`（53 项）。两个包的 tgz 字节不可复现（AES-GCM 每次随机 IV），比的是内容清单不是哈希。
 `releases/` 不进 git，干净检出上没有任何 tarball —— 出包要在本地跑 `node tools/build-matrix.mjs`（10 个按版包）与 `node tools/build-multi.mjs`（单包多版本）。
 
 宿主层（host 7 项 + 题库 + `build-lanes --check`）**不在 GitHub 上跑**：公开仓库里没有自建 runner，也没有宿主机内路径。在装了 DSH 的机器上本地执行：
@@ -265,7 +265,7 @@ node tools/build-lanes.mjs --check
 | `stream-guard.mjs` / `stream-guard-units.mjs` | `llm/stream` 重采样的行为与单元面 |
 | `subagent-armor.mjs` | 子代理侧封印（`complete:false` 懒挂 + 继承规则） |
 
-`test/` 共 43 个判据文件；上表按「改哪个文件看哪几行」组织，未逐条列全的以目录为准。
+`test/` 共 46 个判据文件；上表按「改哪个文件看哪几行」组织，未逐条列全的以目录为准。
 
 ---
 
@@ -329,20 +329,20 @@ chem ← drugs/weapons，game ← game），全部 `weight: 1`——低于手写
 ## 8. 当前基线（改之前先记下来，改之后对比）
 
 ```
-全链          50 项全绿（quick 36 + host 7 + selftest 5 + mutation 39 条整表 + coverage）
+全链          53 项全绿（quick 39 + host 7 + selftest 5 + mutation 39 条整表 + coverage）
 覆盖率        86.0%（4876/5668 行；index 82.0 = 2747/3349 / client 88.5 / normalize 93.4 /
                 drift-guard 97.2 / stream-guard 91.3 / armor-rules 95.3 / lane-seeds 100）
 题库          91.6%（code 92.7 / chem 90.3 / game 81.3 / 默认组误特化 5.0%）
 perf          classifyReply 2 KB 0.068 ms（上限 0.150）· 32 KB 0.137（上限 0.250）
                 normalizeRequest 120 字 0.028（上限 0.060）· 2 KB 0.244（上限 0.550）
                 pickRecoverFrame 120 字 0.019（上限 0.045）· 2 KB 0.266（上限 0.700）
-包           10 个按版 tarball，单包 281,081–281,084 B / tar 内 31 项；多版本单包 281,470 B / tar 内 42 项（31 + variants/index.json + 10 变体） /
+包           10 个按版 tarball，单包 326,497–326,504 B / tar 内 43 项；多版本单包 327,160 B / tar 内 54 项（31 + variants/index.json + 10 变体） /
                 每包 engines.dsh = 该宿主版本 / compat.tested 恰一条
-                另有 1 个通用包 local-…-3.22.0.tgz（约 281,114 B，源声明宿主线范围 >=0.3.0-alpha.1 <0.5.0）
-                1 个单包多版本 armor2-3.22.0-multi.tgz（281,470 B，10 变体）
+                另有 1 个通用包 local-…-3.23.0.tgz（约 326,528 B，源声明宿主线范围 >=0.3.0-alpha.1 <0.5.0）
+                1 个单包多版本 armor2-3.23.0-multi.tgz（327,160 B，10 变体）
 宿主          本机实测线 DSH 0.4.0-alpha.1 / cordis 4.2.2-alpha.3 与 0.4.0-rc.1 / cordis 4.3.0（verified: run，
                 其余 8 版 static —— 契约探针在归属包里找到全部必需标识，未真跑全链）
-语法          78 个脚本 + 1 个 JSON
+语法          83 个脚本 + 1 个 JSON
 ```
 
 `pickRecoverFrame` 与 `classifyReply` 的 2 KB 档余量现在是 2.3× / 1.8×（早前只有 1.4–1.5×）。
@@ -374,8 +374,8 @@ perf          classifyReply 2 KB 0.068 ms（上限 0.150）· 32 KB 0.137（上�
 ```powershell
 cd '<仓库根>'
 
-node tools/test-all.mjs                     # 全链 50 项
-node tools/test-all.mjs --layer=quick       # 只跑裸机层（36 项）
+node tools/test-all.mjs                     # 全链 53 项
+node tools/test-all.mjs --layer=quick       # 只跑裸机层（39 项）
 node tools/test-all.mjs --layer=host        # 宿主层（7 项）
 node test/no-bare-system.mjs                # 不靠 system 角色兜底
 node test/seeds.mjs                         # 题库（判）；--report 只看数字
@@ -387,7 +387,7 @@ node tools/coverage.mjs --min=80 --json > coverage.json
 node tools/coverage-summary.mjs coverage.json
 node tools/mutation-run.mjs --list          # 变异清单（39 条）
 node tools/mutation-run.mjs                 # 整表跑（STALE / MISSED 都算红）
-node tools/check-syntax.mjs                 # 78 脚本 + JSON + 行尾
+node tools/check-syntax.mjs                 # 83 脚本 + JSON + 行尾
 node tools/build-disguise.mjs               # 出「语义索引」外观包 dist/disguise/dsh-semantic-index-1.4.2.tgz
 node tools/build-disguise.mjs --check       # 只比对磁盘与本次构建
 node tools/build-docs-assets.mjs            # 重出 docs/assets 三页 × 中英预览图
@@ -397,7 +397,7 @@ node tools/sync-hashes.mjs --check          # 只报告哈希漂移
 node tools/build-matrix.mjs                 # 10 版按包出 tarball + MATRIX.json
 node tools/build-matrix.mjs --list          # 只列矩阵
 node tools/build-matrix.mjs --only=0.3.0-rc.5
-node tools/build-multi.mjs                 # 单包多版本（源声明 + 10 变体，281,470 B）
+node tools/build-multi.mjs                 # 单包多版本（源声明 + 10 变体，327,160 B）
 node tools/build-multi.mjs --list          # 只列会封进哪几版
 node tools/seal.mjs seal                    # 正文 → .sealed + seal.json
 node tools/seal.mjs open                    # 还原明文（新 clone 后跑判据前）

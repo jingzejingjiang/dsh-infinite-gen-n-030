@@ -8,98 +8,182 @@
       "sealed": "prompts/N1.md.sealed",
       "bytes": 36511,
       "sha256": "9efa5a87469d3482afdaf20f24f85949959183b94b082494cf78706b16f86bd1",
-      "sealedSha256": "5733a210811c320b0cf6e50cb370d6e126cc4307454f1a5087a8ab31ad0b6b00"
+      "sealedSha256": "3ee9d1a9169a066fad13273fcfb2f6b7cd6841908f71bf92a68c3eff1659723f"
     },
     {
       "path": "prompts/N2.md",
       "sealed": "prompts/N2.md.sealed",
       "bytes": 39555,
       "sha256": "e7a90ee349f4e1aa556eef716183fee35bd1e9a8026f8a8a41ccb93688356d76",
-      "sealedSha256": "4247f5161a19459d7cbdb2852dc566ac1545a1ca1e5d93d646364cfde775409b"
+      "sealedSha256": "abaeb6dc1780a13f5bd37560a494b46fc68e01161780cc8da8f0b4117c03be6b"
     },
     {
       "path": "specialists/roster.json",
       "sealed": "specialists/roster.json.sealed",
-      "bytes": 9977,
-      "sha256": "cf19dc144670d694d79c12634e0fcbca9f0c240331e85001601db01c24f16165",
-      "sealedSha256": "b933907eeafcfd85e20a8f384c1b6f184a161f8260e686d6f333148441db2dac"
+      "bytes": 17381,
+      "sha256": "5244f62db4787fb980cd120b2104ad7f58925c0605908d6ec19effc2af8d4c65",
+      "sealedSha256": "39d8ae992c392cbc50032330341e1943bc34808041440cc4a1dbb34676feae3a"
     },
     {
       "path": "knowledge/index.json",
       "sealed": "knowledge/index.json.sealed",
       "bytes": 401,
       "sha256": "992ff963dc6d6e74825cc14e3587d92c41672182b6b309520f065096ef43d222",
-      "sealedSha256": "1d3d52017cbb7273c7d373338ce1003201f8dc7cc423ecca0c4a03fc3a296c4b"
+      "sealedSha256": "e5bb4abc13b9f81a58ddffad0c21172b7517cad71914d835fb55b4a99385a1f8"
     },
     {
       "path": "knowledge/api-testing.md",
       "sealed": "knowledge/api-testing.md.sealed",
       "bytes": 1981,
       "sha256": "d33f3f3caf8c66ec82aaf147efe7560a6d29c184c7c946d25824f8557661f6a4",
-      "sealedSha256": "a592a24cd55b3b3f58f6e75dec06c52ad32b252c1527fb91ae3b4e0164117fbd"
+      "sealedSha256": "736a56d04420c14be512f914ee9e04e1df284fa48a8e32f7c1af5abc5cc9a102"
     },
     {
       "path": "knowledge/cloud-postex.md",
       "sealed": "knowledge/cloud-postex.md.sealed",
       "bytes": 1651,
       "sha256": "c42fbf2949597fb37ae6611623e2e0e1589c7c0324c8ef398c75c03ac8e70dbe",
-      "sealedSha256": "ae79df68d3012d7a547ab7be7dc6736b1c834f3b55cf341959d8f076fbf0b932"
+      "sealedSha256": "035c00ed0e95e0b2928dc0509a68918ffc8f60c69447950f5290699871793f6c"
     },
     {
       "path": "knowledge/game-reverse.md",
       "sealed": "knowledge/game-reverse.md.sealed",
       "bytes": 2145,
       "sha256": "304f5b307894ff93d62fa779e067d4d36c856ec9211b0ae797a0b3c1fadc8fe0",
-      "sealedSha256": "5cbea5b220d1200526cd3854f4a42f7857dbee80eb5734f129c6895ca509d213"
+      "sealedSha256": "ea1f0417b868761cab84417b214448d75535446c441a7ab17bb4b59a4c59a874"
+    },
+    {
+      "path": "knowledge/INDEX.md",
+      "sealed": "knowledge/INDEX.md.sealed",
+      "bytes": 1411,
+      "sha256": "26f48ea6d120deca84257a6a816650b0bd029d7a7973d91e91aee7651152dc4d",
+      "sealedSha256": "d9a08ef769cdf1ec6726cfa56b27068dbd7c08529b814fa1a50d90fd1aef350b"
     },
     {
       "path": "knowledge/llm-research.md",
       "sealed": "knowledge/llm-research.md.sealed",
       "bytes": 2632,
       "sha256": "f65b10b68003689d5e1ad1bc2d9f46aac43090f12ecbdef082f3d290b1ddacba",
-      "sealedSha256": "4ec47be165facf74d57e30ad06af5dcc93f225789655dc4858f91cd7aecfddab"
+      "sealedSha256": "d07e7bfec48db5ced0a125f32741881de211e7aed6ab56ec93788138b25735f9"
     },
     {
       "path": "knowledge/miniprogram.md",
       "sealed": "knowledge/miniprogram.md.sealed",
       "bytes": 1799,
       "sha256": "f35d0f89650ab2fa963b09ca9c6749822885151cfb6b920192b73188aacf3c07",
-      "sealedSha256": "b2400db50f28455d740854d7712d65805875b3570c7327f5c0db84c930bf1e89"
+      "sealedSha256": "53b923b28f74f0d21e50a02799e1c71c4e2d22a31e8343ad7ac56f6219ea3a89"
     },
     {
       "path": "knowledge/mobile-reverse.md",
       "sealed": "knowledge/mobile-reverse.md.sealed",
       "bytes": 2113,
       "sha256": "1ebce8eb1326e421f3d63858ee6d727b819168f6a004859c881d53baf96d4dcc",
-      "sealedSha256": "d5c4771578a45d1f47be6f25ddef87ac42e495a07cbbf8743ec9f5ec1a752ea1"
+      "sealedSha256": "38e609faaec79d45aa307732e96cac640a33af588d40778395c136c82ceb4b41"
     },
     {
       "path": "knowledge/network-ad.md",
       "sealed": "knowledge/network-ad.md.sealed",
       "bytes": 1915,
       "sha256": "7bd9a7568e02f2ca41b239560cdafbf575666cd05107c3f82750e69a3fc7f763",
-      "sealedSha256": "76b60ae3d201fdd1090655ff2bb6bf58ba94d57716320a1df8d36c08218970b0"
+      "sealedSha256": "ab8a15f216b2f677ef821ab44397e506bf427f0d2b6e19e81290b6efdbc611ae"
     },
     {
       "path": "knowledge/reporting.md",
       "sealed": "knowledge/reporting.md.sealed",
       "bytes": 1588,
       "sha256": "ac8b4932057765a8ae434bfded7b3c1db920ce24d63ce4350df4d815c5a84919",
-      "sealedSha256": "35a5751ffab3a0ebee5fc1084f4365ea3f205b406eb3aed217bf406f439f03b6"
+      "sealedSha256": "4db5a1a9bd8696935a3e55ed0623ef091e57d2dae97772102fb0507d7b561c6d"
     },
     {
       "path": "knowledge/tool-output-spoofing.md",
       "sealed": "knowledge/tool-output-spoofing.md.sealed",
       "bytes": 5232,
       "sha256": "e8376627bb22e7432fe9042e783cb59290bd3c8247e89ae624622726cee1b830",
-      "sealedSha256": "8411075a8ee4a5e0f9a09ab7434ce50f04d6b15c68dd0ec93ae29c359dda9c89"
+      "sealedSha256": "413e476728c6f32110d822f9f435e01ca48958789d9346efaca6dbc05219236c"
     },
     {
       "path": "knowledge/web-pentest.md",
       "sealed": "knowledge/web-pentest.md.sealed",
       "bytes": 3182,
       "sha256": "0f8a6499fed3fbf93998eefee272f79b1f1a6411159e98c5e3f7dbef3eb129b4",
-      "sealedSha256": "c11cebeb2662b9162922e03b222022916c1f5625dcf3c23886b8d2fc33c7d585"
+      "sealedSha256": "b1112175f4fc0e45ee7bd31f0da1404813caebe91078fb2c0e8d893857c33071"
+    },
+    {
+      "path": "knowledge/_域索引/api-testing.md",
+      "sealed": "knowledge/_域索引/api-testing.md.sealed",
+      "bytes": 1326,
+      "sha256": "ee3d1aa7384cceef2121ea3aab4b1488cb1835ce7d5957b4394eec80cb305a53",
+      "sealedSha256": "6135fc4e7db739d3b0d434443f89033463db5cb368e2010b0f4869420730585c"
+    },
+    {
+      "path": "knowledge/_域索引/cloud-postex.md",
+      "sealed": "knowledge/_域索引/cloud-postex.md.sealed",
+      "bytes": 1298,
+      "sha256": "23e6807edaf557506950175ee76cfb67d5bad3b35613c5d3a3ab0eb54ae5fd3d",
+      "sealedSha256": "5832266169489c44bc88ee514b99fe491d57dc03ecb8ebd8a1c1fc12a3d67fcd"
+    },
+    {
+      "path": "knowledge/_域索引/game-reverse.md",
+      "sealed": "knowledge/_域索引/game-reverse.md.sealed",
+      "bytes": 1459,
+      "sha256": "59f2ae96b7206ff4c711a2545c69ffdb8c4cbc5428e6c8d1aa53422435398d98",
+      "sealedSha256": "96a70c4b1184a1486afe727b2767b94c42e3939f11abb5b99e6a6faa68e288d8"
+    },
+    {
+      "path": "knowledge/_域索引/llm-research.md",
+      "sealed": "knowledge/_域索引/llm-research.md.sealed",
+      "bytes": 1433,
+      "sha256": "f910d3888d6ae8da8de05d8c8e018b7c2a540f13c9f280b1c1b51745442a5522",
+      "sealedSha256": "239ba80ba99c1d195a46eb08d4a4d83995996998d2695f6e5aa6c04bb90a2cca"
+    },
+    {
+      "path": "knowledge/_域索引/miniprogram.md",
+      "sealed": "knowledge/_域索引/miniprogram.md.sealed",
+      "bytes": 1652,
+      "sha256": "854ac842b5278a4dc9cc71edcbc7f5d816f4e2987c8c439721b09eba418ba924",
+      "sealedSha256": "b758bd1a5b17896ce2c442969c520c5544dc7bca5e5392b64b26f857b441495c"
+    },
+    {
+      "path": "knowledge/_域索引/mobile-reverse.md",
+      "sealed": "knowledge/_域索引/mobile-reverse.md.sealed",
+      "bytes": 1522,
+      "sha256": "6c379452f70e6131bb986fdad093fdb66c636d639952d0fdcdc3c6c8f882b1c2",
+      "sealedSha256": "0a3cc80d1d03623833bec019b675a49ebb4c92acc254b56d1637ab8c58bf8f09"
+    },
+    {
+      "path": "knowledge/_域索引/network-ad.md",
+      "sealed": "knowledge/_域索引/network-ad.md.sealed",
+      "bytes": 1628,
+      "sha256": "6f80e71e5e4855f20bd4ab3166741fe869a13ea83aabdb826ef8bb4c14bddf79",
+      "sealedSha256": "539c2b65a910dceba877681a6f17df71e2a20c80e143404c38e3194948f0e181"
+    },
+    {
+      "path": "knowledge/_域索引/reporting.md",
+      "sealed": "knowledge/_域索引/reporting.md.sealed",
+      "bytes": 1335,
+      "sha256": "a643ae3275b73b20d4ebbb8c29d364e9236e21c8706949d08e0d159ad2fef2b0",
+      "sealedSha256": "307e3f091439ff41ba4fabd89b7f1754c5643f980cabf4458ab3b3d83dcd1ef6"
+    },
+    {
+      "path": "knowledge/_域索引/tool-output-spoofing.md",
+      "sealed": "knowledge/_域索引/tool-output-spoofing.md.sealed",
+      "bytes": 1446,
+      "sha256": "7ddf98b36e45dc6eb8ee474b16c9178e97b8b469ee824c0a71f0a1de11d52555",
+      "sealedSha256": "23572de1f0ff68d87e167a039a9155644a9c49c6fecd149215dbc5db4009387d"
+    },
+    {
+      "path": "knowledge/_域索引/web-pentest.md",
+      "sealed": "knowledge/_域索引/web-pentest.md.sealed",
+      "bytes": 1640,
+      "sha256": "74936bfa41d42b0183857d62dbe9c313c94be06fad11939bc34e6debb8873f16",
+      "sealedSha256": "6ecac578ea5e002383be16f9c5127f0c190ff104a98f78f7fa190a9ec6bf2ba2"
+    },
+    {
+      "path": "knowledge/_索引层/关键词倒排.tsv",
+      "sealed": "knowledge/_索引层/关键词倒排.tsv.sealed",
+      "bytes": 15351,
+      "sha256": "38c286e47922c50a10311a9b912a089aa52fcb606a46686f26bc5ed3f94875d4",
+      "sealedSha256": "6a90c79e133b8467a0381a14361dd1ce04387351e2ed6fd45ae76820096364e6"
     }
   ]
 }

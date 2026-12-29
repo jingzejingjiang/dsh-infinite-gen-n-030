@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-infinite-gen-n",
-  "version": "3.22.0",
+  "version": "3.23.0",
   "description": "无限N代（按宿主版本分包：0.3.0 / 0.4.x 共 10 版，每包精确钉一个宿主版本，多版本单包含 10 份变体）：N2 提示词整段替换 + 输入归一化 + 输出续写 + 只读自检，零改宿主文件。",
   "license": "MIT",
   "private": true,
@@ -26,6 +26,7 @@
     "cordis.patch.yml",
     "prompts/*.sealed",
     "knowledge/*.sealed",
+    "knowledge/**/*.sealed",
     "specialists/*.sealed",
     "locale/*.json",
     "docs",
@@ -38,7 +39,7 @@
     "manifestVersion": 1,
     "id": "dsh-infinite-gen-n",
     "name": "无限N代",
-    "version": "3.22.0",
+    "version": "3.23.0",
     "repo": "https://github.com/jingzejingjiang/dsh-infinite-gen-n-030",
     "permissions": "系统提示词注入（仅 armor 预设）· 客户端状态条与工作台 · 只读自检路由 /armor2/* 与 armor_verify",
     "bundle": {

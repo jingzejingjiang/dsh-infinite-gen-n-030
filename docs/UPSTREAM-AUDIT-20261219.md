@@ -1,6 +1,6 @@
 # 上游调研：Minglink/dsh-infinite-gen-n 针对 DSH 0.3.0-rc.4 做了什么
 
-> 状态更新（3.22.0）：stream-guard 与 drift-guard 已实现，下列「还没做」条目仅保留作历史记录。
+> 状态更新（3.23.0）：stream-guard 与 drift-guard 已实现，下列「还没做」条目仅保留作历史记录。
 
 抓取时间：2026-12-19 18:50（Asia/Singapore）
 快照来源：GitHub REST API v3（`repos` / `commits` / `tags` / `raw`）
@@ -92,7 +92,7 @@ cdc8cea7  release: v2.9.9 N3.5 破甲模式（默认 low 档）+ 评分口径锁
 
 ## 4 配置差异
 
-| 项 | 上游 v3.0.3 | 我们 3.22.0 |
+| 项 | 上游 v3.0.3 | 我们 3.23.0 |
 | --- | --- | --- |
 | `engines.dsh` | `>=0.2.0-rc.1 <0.4.0-0`（区间，宽） | `0.3.0-rc.4`（精确，窄） |
 | `dsh.manifestVersion` | `1` | `1`（本轮补上） |

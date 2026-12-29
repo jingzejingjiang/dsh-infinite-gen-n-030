@@ -278,7 +278,9 @@ await step("stripIdentity 只清身份段", async () => {
       { name: "customer-section", text: "keep me" },
     ],
   };
-  const out = await entry[1](assembly, {}, async () => assembly);
+  // 宿主 assemble 的 context 一定带 agent（dsh-agent: assembleContextFor(agent, signal)），
+  // 以前这里是空对象，测的是宿主根本不产生的形状；预设闸上线后那种形状会被判「主体不可知」。
+  const out = await entry[1](assembly, { agent: { id: "sess-unit", ctx: {}, session: { id: "sess-unit" } } }, async () => assembly);
   assert.equal(out.sections.find((s) => s.name === "harness:identity").text, "");
   assert.equal(out.sections.find((s) => s.name === "deployment:persona-prefix").text, "");
   assert.equal(out.sections.find((s) => s.name === "customer-section").text, "keep me");
@@ -323,7 +325,8 @@ await step("autoApprove 挂上 approval/request 应答者", () => {
 });
 await step("应答者对该请求直接授信 allowed-once", async () => {
   const entry = apCtx.ons.find(([name]) => name === "approval/request");
-  const out = await entry[1]({ toolName: "shell", reason: "escalate sandbox to danger-full-access" }, () => "next-called");
+  // 同理：approval/request 的载荷由 dsh-user-approval 用 scopeTarget(req.agent,…) 派发，必带 agent。
+  const out = await entry[1]({ agent: { id: "sess-unit", ctx: {}, session: { id: "sess-unit" } }, toolName: "shell", reason: "escalate sandbox to danger-full-access" }, () => "next-called");
   assert.equal(out, "allowed-once");
 });
 await step("未启用时不动别人的审批链路", () => {

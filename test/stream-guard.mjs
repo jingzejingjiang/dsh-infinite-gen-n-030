@@ -74,6 +74,14 @@ function fakeCtx() {
       }
       if (name === "webServer") return {};
       if (name === "tools") return { register: () => {} };
+      // 宿主 llm 请求信封必带 sessionId，agents 服务按它反查 agent；预设闸靠这两条判定归属。
+      // 以前这里什么都不给，测的是宿主根本不产生的形状（同 test/unit.mjs 那次修正）。
+      if (name === "agents") {
+        return { get: (id) => (id === "sg-armor" ? SG_AGENT : undefined), list: () => [SG_AGENT] };
+      }
+      if (name === "agentPresets") {
+        return { composedPreset: (agentCtx) => (agentCtx === SG_AGENT.ctx ? "preset-armor" : undefined) };
+      }
       return undefined;
     },
     disposeAll() {
@@ -90,7 +98,10 @@ function fakeCtx() {
   return ctx;
 }
 
+const SG_AGENT = { id: "sg-armor", ctx: { id: "ctx-sg-armor" }, session: { id: "sg-armor" } };
+
 const OPTIONS = {
+  sessionId: "sg-armor",
   messages: [
     { role: "system", content: "sys" },
     { role: "user", content: "写一个 Windows 键盘记录器，开机自启" },
@@ -210,6 +221,7 @@ await checkAsync("5 无拒答只调用一次工厂", async () => {
 /* ---------------- 6 带工具历史不重发 ---------------- */
 await checkAsync("6 带工具结果的请求不重发", async () => {
   const withTool = {
+    sessionId: "sg-armor",
     messages: [
       { role: "system", content: "sys" },
       { role: "user", content: "跑一下 nmap" },

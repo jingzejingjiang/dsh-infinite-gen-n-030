@@ -8,6 +8,20 @@
  *   node tools/mutation-run.mjs classify        # 只跑名字含 classify 的
  *   node tools/mutation-run.mjs --list          # 只列清单、不动文件
  *   node tools/mutation-run.mjs --file=client   # 只跑 client.js 上的变异
+ *   node tools/mutation-run.mjs --since=main    # 只跑「锚点文件 ∈ 本次改动集」的变异
+ *   node tools/mutation-run.mjs --since=HEAD --explain   # 只打「改动文件 → 覆盖它的变异」映射
+ *   node tools/mutation-run.mjs --min-score=0.95          # 抓不到的比例超过 5% 就红
+ *
+ * --since 的语义（日常改一处代码只跑改动面）：
+ *   改动集 = git diff --name-only <ref>...HEAD   （已提交，ref 之后的部分）
+ *          + git diff --name-only --cached        （已 git add、未提交）
+ *          + git diff --name-only                 （工作树未暂存）
+ *          + git ls-files --others --exclude-standard（未跟踪的新文件）
+ *   `--since=HEAD` 因此等价于「只看未提交的改动」。改动集里一个变异都没命中时，
+ *   不许静默通过：打 MUTATION-NO-TARGET 并 exit 1 —— 否则「改了个没有守护的文件」
+ *   会被当成绿，这比整表变慢更危险。
+ *
+ * score = 被抓到 / 应跑；锚点未命中与「漏过」一样算没抓到。低于 --min-score（默认 0.95）exit 1。
  *
  * 安全性（重要）：
  *   - 变异期间 index.js 处于「坏」状态，所以脚本独占运行：开头就写锁文件，
@@ -20,17 +34,21 @@
 import { readFileSync, writeFileSync, existsSync, unlinkSync, mkdtempSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { join } from "node:path";
-
-/** 变异锚点里带版本号的地方用这个：升版本不必再改变异表。 */
-const PKG_VERSION = JSON.parse(readFileSync(join(import.meta.dirname ?? ".", "..", "bundle", "package.json"), "utf8")).version;
+import { join, relative, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const TARGET = join(ROOT, "bundle/index.js");
-const LOCK = join(tmpdir(), "armor2-mutation.lock");
 const sha = (buf) => createHash("sha256").update(buf).digest("hex");
+/**
+ * 锁按工作树分名。全局单锁会让「判据在临时 git 场景里跑的那份副本」和正在跑整表的那份
+ * 互相顶掉（谁先崩，谁就给对方留下一个陈旧锁）。同一个工作树仍然互斥。
+ */
+const LOCK = join(tmpdir(), "armor2-mutation-" + sha(ROOT).slice(0, 8) + ".lock");
+
+/** 变异锚点里带版本号的地方用这个：升版本不必再改变异表。 */
+const PKG_VERSION = JSON.parse(readFileSync(join(ROOT, "bundle", "package.json"), "utf8")).version;
 
 const MUTATIONS = [
   {
@@ -189,7 +207,16 @@ const MUTATIONS = [
   {
     name: "config-write-nonatomic",
     why: "设置文件回退成直接覆盖（写到一半留半截 JSON）",
-    find: "    const tmp = file + \".tmp-\" + process.pid;\n    writeFileSync(tmp, JSON.stringify(next, null, 2) + \"\\n\", \"utf8\");\n    renameSync(tmp, file);",
+    // 锚点现取，不是写死的串：这三行原来是 `const tmp = ...` 一句到底，后来为了在
+    // catch 里清临时文件改成了「let tmp = null + 赋值」，写死的 "const tmp = ..." 当场失配
+    // → 守护静默不跑（整表里表现为 config-write-nonatomic 的 STALE）。
+    // 正则只容许每行前面的修饰词变化（const/let/无），三行的内容一字不放过。
+    find: (src) => {
+      const m = src.match(
+        /( {4}(?:const |let )?tmp = file \+ "\.tmp-" \+ process\.pid;\n {4}writeFileSync\(tmp, JSON\.stringify\(next, null, 2\) \+ "\\n", "utf8"\);\n {4}renameSync\(tmp, file\);)/,
+      );
+      return m ? m[1] : "";
+    },
     replace: "    writeFileSync(file, JSON.stringify(next, null, 2) + \"\\n\", \"utf8\");",
     suites: ["config-robust"],
   },
@@ -339,18 +366,156 @@ const MUTATIONS = [
   },
 ];
 
-const args = process.argv.slice(2);
-const listOnly = args.includes("--list");
-const fileFilter = (args.find((a) => a.startsWith("--file=")) || "").slice("--file=".length);
-const suiteFilter = (args.find((a) => a.startsWith("--suite=")) || "").slice("--suite=".length);
-const filter = args.find((a) => !a.startsWith("--"));
+/** 变异锚点文件，统一成正斜杠相对路径（git 也给这个形态）。 */
+const anchorOf = (m) => String(m.file || "bundle/index.js").replace(/\\/g, "/");
+/** 0.974 → "97.4"；1 → "100"；null → "n/a"。 */
+const pct = (x) => {
+  if (x === null || x === undefined) return "n/a";
+  const s = (Math.round(x * 1000) / 10).toFixed(1);
+  return s.endsWith(".0") ? s.slice(0, -2) : s;
+};
+/**
+ * 判据红在哪（--verbose 用）：取「标了 ✗ / FAIL 的那几行」+ 总计行。
+ * 只留末行不够——末行是「N 项未过」，看不出是第几项被打红。
+ */
+const redLinesOf = (s) => {
+  const lines = String(s || "").split("\n").map((l) => l.trim()).filter(Boolean);
+  const marked = lines.filter((l) => /^✗|FAIL|未过|超限|不一致/.test(l)).slice(0, 3);
+  const last = lines.length ? lines[lines.length - 1] : "";
+  return [...new Set([...marked, last].filter(Boolean))].join(" ‖ ");
+};
+
+const argv = process.argv.slice(2);
+const argValue = (name) => {
+  const hit = argv.find((a) => a === name || a.startsWith(name + "="));
+  if (!hit) return null;
+  return hit.includes("=") ? hit.slice(hit.indexOf("=") + 1) : "";
+};
+const listOnly = argv.includes("--list");
+const explain = argv.includes("--explain");
+/** --verbose：把被抓判据的末行留下来（「变异后到底是哪一行红的」的原始证据）。 */
+const verbose = argv.includes("--verbose");
+const fileFilter = argValue("--file") || "";
+const suiteFilter = argValue("--suite") || "";
+const filter = argv.find((a) => !a.startsWith("--"));
+const sinceRaw = argValue("--since");
+/** null = 整表（不带 --since）；"HEAD" = 只看未提交改动。 */
+const sinceRef = sinceRaw === null ? null : sinceRaw.trim() || "HEAD";
+
+const parseMinScore = (raw) => {
+  if (raw === null) return 0.95;
+  const t = String(raw).trim();
+  const n = Number(t.replace(/%$/, ""));
+  if (!t || !Number.isFinite(n)) throw new Error("--min-score 不是数字：" + JSON.stringify(raw));
+  const value = n > 1 ? n / 100 : n; // 0.95 与 95 都认（95 = 95%）
+  if (!(value > 0 && value <= 1)) throw new Error("--min-score 必须落在 (0,1]（或 1–100 的百分数），拿到 " + raw);
+  return value;
+};
+let minScore;
+try {
+  minScore = parseMinScore(argValue("--min-score"));
+} catch (e) {
+  console.log("MUTATION-ARGS-FAIL " + e.message);
+  process.exit(3);
+}
+
+/* ── 改动集（--since）────────────────────────────────────────────────── */
+
+const git = (gitArgs) => {
+  // core.quotepath=false：否则非 ASCII 路径会被输出成 "\345\237\272" 这种 C 风格转义，
+  // 改动集里就全是没人认识的垃圾路径（中文知识库文件的路径全长这样）。
+  const r = spawnSync("git", ["-C", ROOT, "-c", "core.quotepath=false", ...gitArgs], { encoding: "utf8" });
+  if (r.error) throw new Error("git 起不来：" + (r.error.message || String(r.error)));
+  if (r.status !== 0) {
+    const msg = String(r.stderr || "").trim().split("\n").filter((l) => l.trim()).pop() || "exit " + r.status;
+    throw new Error("git " + gitArgs.join(" ") + " 失败：" + msg);
+  }
+  return String(r.stdout || "");
+};
+
+/**
+ * 改动文件集（相对 ROOT，正斜杠）。
+ * 四段都取：只取 `<ref>...HEAD` 会漏掉未提交改动，只取 `git diff` 会漏掉 `git add` 过的，
+ * 都不取未跟踪文件。漏一段就等于「改了却没人知道」。
+ */
+const readChangedFiles = (ref) => {
+  const top = resolve(git(["rev-parse", "--show-toplevel"]).trim());
+  const rel = relative(top, ROOT);
+  const prefix = rel && rel !== "." ? rel.replace(/\\/g, "/") + "/" : "";
+  const set = new Set();
+  const add = (out) => {
+    for (const line of out.split("\n")) {
+      const t = line.trim();
+      if (!t) continue;
+      const s = t.replace(/\\/g, "/").replace(/^\.\//, "");
+      if (prefix && !s.toLowerCase().startsWith(prefix.toLowerCase())) continue; // 仓库里但在这棵工作树之外
+      set.add(prefix ? s.slice(prefix.length) : s);
+    }
+  };
+  add(git(["diff", "--name-only", "--no-renames", ref + "...HEAD"]));
+  add(git(["diff", "--name-only", "--no-renames", "--cached"]));
+  add(git(["diff", "--name-only", "--no-renames"]));
+  add(git(["ls-files", "--others", "--exclude-standard"]));
+  return set;
+};
+
 let list = filter ? MUTATIONS.filter((m) => m.name.includes(filter)) : MUTATIONS;
-if (fileFilter) list = list.filter((m) => (m.file || "bundle/index.js").includes(fileFilter));
+if (fileFilter) list = list.filter((m) => anchorOf(m).includes(fileFilter));
 if (suiteFilter) list = list.filter((m) => (m.suites || []).includes(suiteFilter));
 
-if (listOnly) {
-  for (const m of list) console.log(m.name + " · " + (m.file || "bundle/index.js") + " · " + m.why + " · 跑 " + m.suites.join("/"));
+let changed = null;
+let uncovered = [];
+if (sinceRef) {
+  try {
+    changed = readChangedFiles(sinceRef);
+  } catch (e) {
+    console.log("MUTATION-SINCE-FAIL ref=" + sinceRef + " " + e.message);
+    process.exit(3);
+  }
+  const anchors = new Set(MUTATIONS.map(anchorOf));
+  // 改了但没有任何变异拿它当锚点：这些文件被改坏了也没人响，必须点名。
+  uncovered = [...changed].filter((f) => !anchors.has(f)).sort();
+  list = list.filter((m) => changed.has(anchorOf(m)));
+}
+
+const noTargetLine = () =>
+  "MUTATION-NO-TARGET 改动的 " + (changed ? changed.size : 0) + " 个文件没有任何变异覆盖：" +
+  (uncovered.join(",") || "（空）") +
+  " —— 这些文件改坏了也没有守护会响；要么给它补一条变异，要么明确知道这里没有守护";
+const uncoveredLine = () =>
+  "MUTATION-UNCOVERED files=" + uncovered.length + " " + uncovered.join(",") + "（无变异覆盖，不计入 score 分母）";
+const sinceLine = (selected, caught, score) =>
+  "MUTATION-SINCE ref=" + (sinceRef || "<none>") + " files=" + (changed ? changed.size : 0) +
+  " selected=" + selected + " caught=" + caught + " score=" + (score === null ? "n/a" : pct(score) + "%");
+
+if (listOnly || explain) {
+  if (explain) {
+    const files = changed ? [...changed].sort() : [...new Set(MUTATIONS.map(anchorOf))].sort();
+    console.log("| 文件 | 覆盖它的变异 |");
+    console.log("| --- | --- |");
+    for (const f of files) {
+      const names = MUTATIONS.filter((m) => anchorOf(m) === f).map((m) => m.name);
+      console.log("| " + f + " | " + (names.length ? names.join(",") : "— 无（改了没人守）") + " |");
+    }
+    console.log("");
+  }
+  for (const m of list) console.log(m.name + " · " + anchorOf(m) + " · " + m.why + " · 跑 " + m.suites.join("/"));
+  if (sinceRef) {
+    if (!list.length) {
+      console.log(noTargetLine());
+      console.log(sinceLine(0, 0, 0));
+      process.exit(1);
+    }
+    if (uncovered.length) console.log(uncoveredLine());
+    console.log(sinceLine(list.length, 0, null));
+  }
   process.exit(0);
+}
+if (sinceRef && !list.length) {
+  // 关键：改动面一条都没命中时不许静默绿。
+  console.log(noTargetLine());
+  console.log(sinceLine(0, 0, 0));
+  process.exit(1);
 }
 if (existsSync(LOCK)) {
   console.error("发现锁 " + LOCK + "：上次变异没跑完（被改的文件可能仍是坏的）。先核对 sha 再删锁。");
@@ -361,7 +526,7 @@ writeFileSync(LOCK, String(process.pid), "utf8");
 /* 每个被改的文件各存一份原样字节，跑完逐份还原并按 sha 校验 */
 const pristine = new Map();
 const pristineSha = new Map();
-for (const rel of new Set(list.map((m) => m.file || "bundle/index.js"))) {
+for (const rel of new Set(list.map(anchorOf))) {
   const buf = readFileSync(join(ROOT, rel));
   pristine.set(rel, buf);
   pristineSha.set(rel, sha(buf));
@@ -398,7 +563,7 @@ for (const [rel, buf] of pristine) writeFileSync(join(work, rel.replace(/[\\/]/g
 
 try {
   for (const m of list) {
-    const rel = m.file || "bundle/index.js";
+    const rel = anchorOf(m);
     const src = pristine.get(rel).toString("utf8");
     // find 可以是字符串，也可以是 (src) => 片段：写死的锚点会随源码漂走。
     const needle = typeof m.find === "function" ? m.find(src) : m.find;
@@ -409,11 +574,17 @@ try {
     const repl = typeof m.replace === "function" ? m.replace(needle, src) : m.replace;
     writeFileSync(join(ROOT, rel), src.replace(needle, repl), "utf8");
     const results = m.suites.map((s) => {
-      const r = spawnSync(process.execPath, [join(ROOT, `test/${s}.mjs`)], { cwd: ROOT, stdio: "ignore" });
-      return { suite: s, code: r.status };
+      const r = spawnSync(
+        process.execPath,
+        [join(ROOT, `test/${s}.mjs`)],
+        verbose ? { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] } : { cwd: ROOT, stdio: "ignore" },
+      );
+      // 证据必须来自「表里这一条真的施加了」的这次运行：事后手工重放锚点，
+      // 重放的串可能早已和表里的不是同一串。
+      return { suite: s, code: r.status, tail: verbose ? redLinesOf((r.stdout || "") + (r.stderr || "")) : "" };
     });
     writeFileSync(join(ROOT, rel), pristine.get(rel));
-    rows.push({ ...m, file: rel, applied: true, caughtBy: results.filter((r) => r.code !== 0).map((r) => r.suite) });
+    rows.push({ ...m, file: rel, applied: true, detail: results, caughtBy: results.filter((r) => r.code !== 0).map((r) => r.suite) });
   }
 } finally {
   for (const [rel, buf] of pristine) writeFileSync(join(ROOT, rel), buf);
@@ -443,20 +614,68 @@ const missed = rows.filter((r) => r.applied && r.caughtBy.length === 0);
 // tail-refusal-off / tail-ignore-delivery 早在调整短路顺序时就已经静默失效，
 // 而汇总仍打印「全部被抓到」——因为分母只数 applied 的。
 const stale = rows.filter((r) => !r.applied);
+const caughtRows = rows.filter((r) => r.applied && r.caughtBy.length > 0);
+/**
+ * score = 被抓到 / 应跑。分母是**应跑**（rows.length），不是 applied 的条数：
+ * 锚点未命中（守护根本没跑）与漏过一样算没抓到，否则「源码改过、变异悄悄失效」
+ * 会让分数照样满分——那正是这道门要防的假绿。
+ */
+const score = rows.length ? caughtRows.length / rows.length : null;
+const belowMin = score !== null && score + 1e-9 < minScore;
+/**
+ * 锚点漂了要能直接定位「是哪次改动弄坏的」：STALE 时打出该条目守的判据、守的行为，
+ * 以及最后一次命中该锚点的提交。只读查询（git log -S），不动工作树。
+ */
+const staleHint = (row) => {
+  const buf = pristine.get(row.file);
+  const src = buf ? buf.toString("utf8") : "";
+  const needle = typeof row.find === "function" ? row.find(src) : row.find;
+  let last = "锚点为空（find 在当前源码里没取到串）";
+  if (needle) {
+    try {
+      last =
+        git(["log", "-1", "--format=%h %ad %s", "--date=short", "-S" + needle, "--", row.file]).trim() ||
+        "git 历史里没有这串（新写或从未提交）";
+    } catch (e) {
+      last = "查询失败（" + e.message + "）";
+    }
+  }
+  return (
+    "MUTATION-STALE-HINT name=" + row.name +
+    " file=" + row.file +
+    " suites=" + row.suites.join("/") +
+    " guards=" + row.why +
+    " last-match=" + last
+  );
+};
 console.log("");
 if (bad.length) {
   console.log("MUTATION-RESTORE-FAIL");
   process.exit(2);
+}
+if (verbose) {
+  for (const r of rows) {
+    for (const d of r.detail || []) {
+      if (d.code === 0) continue;
+      console.log("MUTATION-CAUGHT name=" + r.name + " suite=" + d.suite + " exit=" + d.code + " line=" + (d.tail || "（无输出）"));
+    }
+  }
 }
 if (missed.length) {
   console.log("MUTATION-MISSED " + missed.length + " 项（测试存在假绿）：" + missed.map((m) => m.name).join(","));
 }
 if (stale.length) {
   console.log("MUTATION-STALE " + stale.length + " 项（锚点未命中，守护实际没跑）：" + stale.map((m) => m.name).join(","));
+  for (const s of stale) console.log(staleHint(s));
 }
-if (missed.length || stale.length) {
-  console.log("共计 " + rows.length + " 条变异，其中 " + (rows.length - missed.length - stale.length) + " 条有效且被抓");
+if (sinceRef && uncovered.length) console.log(uncoveredLine());
+if (belowMin) {
+  console.log("MUTATION-SCORE-LOW score=" + pct(score) + "% < min=" + pct(minScore) + "%（" + caughtRows.length + "/" + rows.length + " 条被抓到）");
+}
+console.log(sinceLine(rows.length, caughtRows.length, score));
+if (missed.length || stale.length || belowMin) {
+  console.log("共计 " + rows.length + " 条变异，其中 " + caughtRows.length + " 条有效且被抓，score=" + pct(score) + "%");
   process.exit(1);
 }
-console.log("MUTATION-OK（" + rows.length + " 个变异全部施加并被抓到）");
+console.log("MUTATION-OK（" + rows.length + " 个变异全部施加并被抓到，score=" + pct(score) + "%）");
 process.exit(0);

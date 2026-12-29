@@ -1,8 +1,8 @@
 # fork 与同步
 
 主仓库：`https://github.com/jingzejingjiang/dsh-infinite-gen-n-030`
-当前版本：**v3.22.0**（tag `v3.22.0`）；许可 MIT（`LICENSE`，© 2026 jingzejingjiang）。
-发布形态：**每版宿主一个包**，10 个 tarball 在 `releases/v3.22.0/dsh-<host>/` 下。
+当前版本：**v3.23.0**（tag `v3.23.0`）；许可 MIT（`LICENSE`，© 2026 jingzejingjiang）。
+发布形态：**每版宿主一个包**，10 个 tarball 在 `releases/v3.23.0/dsh-<host>/` 下。
 
 ---
 
@@ -22,8 +22,8 @@ git push origin --tags
 想直接拿指定版本：
 
 ```bash
-git fetch upstream tag v3.22.0
-git checkout -B main v3.22.0
+git fetch upstream tag v3.23.0
+git checkout -B main v3.23.0
 git push --force-with-lease origin main
 ```
 
@@ -31,7 +31,7 @@ git push --force-with-lease origin main
 要包就在自己机器上出：
 
 ```bash
-node tools/build-matrix.mjs      # 10 个 tarball + releases/v3.22.0/MATRIX.json
+node tools/build-matrix.mjs      # 10 个 tarball + releases/v3.23.0/MATRIX.json
 ```
 
 ---
@@ -45,11 +45,11 @@ node tools/build-matrix.mjs      # 10 个 tarball + releases/v3.22.0/MATRIX.json
 (Get-Item "<DSH 安装目录>\DeepSeek Harness.exe").VersionInfo.ProductVersion
 
 # 2 挑对应目录（示例：0.4.0-alpha.1）
-#   releases\v3.22.0\dsh-0.4.0-alpha.1\local-dsh-infinite-gen-n-3.22.0-dsh0.4.0-alpha.1.tgz
+#   releases\v3.23.0\dsh-0.4.0-alpha.1\local-dsh-infinite-gen-n-3.23.0-dsh0.4.0-alpha.1.tgz
 
 # 3 解到 profile（Windows tar 不认 C:\ 开头路径 → 必须相对路径）
 $prof = '<profile>'
-Copy-Item "releases\v3.22.0\dsh-0.4.0-alpha.1\local-dsh-infinite-gen-n-3.22.0-dsh0.4.0-alpha.1.tgz" `
+Copy-Item "releases\v3.23.0\dsh-0.4.0-alpha.1\local-dsh-infinite-gen-n-3.23.0-dsh0.4.0-alpha.1.tgz" `
           "$prof\.armor2-package.tgz" -Force
 Push-Location $prof
 tar -xzf ".armor2-package.tgz" -C "node_modules/@local/dsh-infinite-gen-n" --strip-components=1
@@ -64,7 +64,7 @@ node install\install-armor2.mjs --app "<DSH 安装目录>" --profile desktop
 ```
 
 装完硬刷新页面（Ctrl+Shift+R），侧栏盾牌 → 工作台「概览」应显示
-`3.22.0` / `rev 20261225-genn2-087-matrix-packages` / 开关处于「开启」。
+`3.23.0` / `rev 20261229-genn2-088-preset-scope` / 开关处于「开启」。
 
 ---
 
@@ -118,8 +118,8 @@ request-finish」的改法都会掉 6 个版本，不做，除非决定放弃 0.
 ```powershell
 git push origin ":refs/tags/v<旧版本>"
 git tag -d v<旧版本>
-git -c tag.gpgSign=false tag -f -m "v3.22.0" v3.22.0
-git push origin v3.22.0
+git -c tag.gpgSign=false tag -f -m "v3.23.0" v3.23.0
+git push origin v3.23.0
 ```
 
 `releases/` 里同样只留当前版本目录，`node tools/release.mjs --prune` 每次都会删掉旧的。

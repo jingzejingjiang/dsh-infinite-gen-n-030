@@ -27,6 +27,8 @@ id_rsa*
 # 文本正文只入密文（node tools/seal.mjs seal）；明文仅本地开发态存在
 bundle/prompts/*.md
 bundle/knowledge/*.md
+bundle/knowledge/**/*.md
+bundle/knowledge/**/*.tsv
 bundle/knowledge/*.json
 bundle/specialists/*.json
 dist/

@@ -9,6 +9,10 @@
  *
  * 判据：
  *   1 roster：条目 ≥ 20、id 唯一且 kebab-case、五个字段（id/name/domain/playbook/prompt）非空
+ *   1b roster 的 description 是**路由层**：模型只看到 name + description，命中才加载 prompt。
+ *      所以每条必须是同一条字符串里的三段式（`触发:` → `不适用:` → `反例:`，顺序固定）、
+ *      触发词（`触发:` 到 `不适用:` 之间按「、」切分）≥ 2 个、长度 80–240。
+ *      长度口径：`s.length`，即 **UTF-16 码元数**（与 JSON 落盘口径一致，不是码点数）。
  *   2 armor_ref 的 description 里括号内主题列表 == knowledge/index.json 的键集合
  *   3 armor_ref 实际读取的字段 == roster 里的字段名（防止改名后工具静默返回空白）
  *   4 cordis.patch.yml：preset 的 `id: armor` 存在、`armor-host` 存在、插件 id 不重复
@@ -35,6 +39,50 @@ for (const e of entries) {
   const missing = REQUIRED.filter((k) => !e[k] || !String(e[k]).trim());
   if (missing.length) problems.push("roster 条目 " + (e.id || "?") + " 缺字段：" + missing.join(","));
   if (e.id && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(e.id)) problems.push("roster id 不是 kebab-case：" + e.id);
+}
+
+/* 1b. description = 路由层三段式（触发 / 不适用 / 反例）
+ * 为什么：随包技能的清单只把 name + description 送给模型，命中后才取 prompt 全文。
+ * description 缺「不适用」→ 邻近专家互相抢活；缺「反例」→ 长得像但该换人的场景会误选。
+ * 长度口径统一用 s.length（UTF-16 码元），上下界 80–240。 */
+const DESC_MIN = 80;
+const DESC_MAX = 240;
+const M_TRIGGER = "触发:";
+const M_UNSUITABLE = "不适用:";
+const M_COUNTER = "反例:";
+const descStats = { ok: 0, lens: [] };
+for (const e of entries) {
+  const where = "roster 条目 " + (e.id || "?");
+  const d = typeof e.description === "string" ? e.description : "";
+  if (!d.trim()) {
+    problems.push(where + " 缺 description（路由层为空 → 模型永远选不中）");
+    continue;
+  }
+  descStats.lens.push(d.length);
+  const iT = d.indexOf(M_TRIGGER);
+  const iU = d.indexOf(M_UNSUITABLE);
+  const iC = d.indexOf(M_COUNTER);
+  const lacking = [["触发:", iT], ["不适用:", iU], ["反例:", iC]].filter(([, i]) => i < 0).map(([n]) => n);
+  if (lacking.length) {
+    problems.push(where + " 的 description 缺三段标记：" + lacking.join(","));
+    continue;
+  }
+  if (!(iT < iU && iU < iC)) {
+    problems.push(where + " 的 description 三段顺序错（要求 触发: < 不适用: < 反例:）");
+  }
+  const triggers = d
+    .slice(iT + M_TRIGGER.length, iU)
+    .replace(/[。．.;；\s]+$/, "")
+    .split("、")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (triggers.length < 2) {
+    problems.push(where + " 的触发词只有 " + triggers.length + " 个（按「、」切分应 ≥ 2）");
+  }
+  if (d.length < DESC_MIN || d.length > DESC_MAX) {
+    problems.push(where + " 的 description 长度 " + d.length + "（应 " + DESC_MIN + "–" + DESC_MAX + " UTF-16 码元）");
+  }
+  descStats.ok += 1;
 }
 
 /* 2. 描述里的主题列表 vs 知识索引 */
@@ -218,6 +266,13 @@ try {
 
 console.log("wiring :: roster / armor_ref / cordis.patch.yml（双宿主线）\n");
 console.log("  roster 条目        " + entries.length + " 条 · id 唯一 " + (dupes.length === 0) + " · 字段齐全 " + (entries.length - entries.filter((e) => REQUIRED.some((k) => !e[k])).length) + "/" + entries.length);
+if (descStats.lens.length) {
+  const sorted = [...descStats.lens].sort((a, b) => a - b);
+  const mid = sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : Math.round((sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2);
+  console.log(
+    "  描述三段式        " + descStats.ok + "/" + entries.length + " 条合规 · 长度（UTF-16）" + sorted[0] + "/" + mid + "/" + sorted[sorted.length - 1] + "（最短/中位/最长，界 " + DESC_MIN + "–" + DESC_MAX + "）",
+  );
+}
 console.log("  域               " + [...new Set(entries.map((e) => e.domain))].length + " 个：" + [...new Set(entries.map((e) => e.domain))].join(" | "));
 console.log("  主题（描述/索引）  " + (desc ? desc.split("/").length : "?") + " / " + indexKeys.length);
 console.log("  工具读的字段      " + [...used].join(","));

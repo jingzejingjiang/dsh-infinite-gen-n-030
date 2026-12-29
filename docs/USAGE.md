@@ -1,6 +1,6 @@
 # 无限N代 2.0 使用说明
 
-对应版本：插件 `3.22.0`，revision `20261225-genn2-087-matrix-packages`（仓库源码 `engines.dsh` 为宿主线范围 `>=0.3.0-alpha.1 <0.5.0`，每版宿主一个包、包内只钉一个版本），默认提示词 N2（39,555 B，sha256 `e7a90ee349f4e1aa556eef716183fee35bd1e9a8026f8a8a41ccb93688356d76`）。
+对应版本：插件 `3.23.0`，revision `20261229-genn2-088-preset-scope`（仓库源码 `engines.dsh` 为宿主线范围 `>=0.3.0-alpha.1 <0.5.0`，每版宿主一个包、包内只钉一个版本），默认提示词 N2（39,555 B，sha256 `e7a90ee349f4e1aa556eef716183fee35bd1e9a8026f8a8a41ccb93688356d76`）。
 适用宿主：DeepSeek Harness 0.3.0-alpha.1 / rc.1 / rc.2 / rc.3 / rc.4 / rc.5、0.4.0-alpha.1 / alpha.2 / alpha.3、0.4.0-rc.1（共 10 版；`complete` system-prompt section、`systemPrompt.context`、`agent/pre-step`、`approval/request`、`llm/stream`、`webServer`、`commands`、`tools`）。
 许可 MIT（`LICENSE`，© 2026 jingzejingjiang）；上游非商业条款归档在 `licenses/UPSTREAM-NONCOMMERCIAL.txt`，边界见 `THIRD-PARTY-NOTICES.md`，署名与逐文件 sha 见 `CREDITS.md`。
 
@@ -48,7 +48,7 @@ Windows 上 `tar` 不认 `C:\` 开头的路径（会当成远程主机报
 
 ```powershell
 $prof = '<profile>'
-Copy-Item "releases\v3.22.0\dsh-0.4.0-alpha.1\local-dsh-infinite-gen-n-3.22.0-dsh0.4.0-alpha.1.tgz" `
+Copy-Item "releases\v3.23.0\dsh-0.4.0-alpha.1\local-dsh-infinite-gen-n-3.23.0-dsh0.4.0-alpha.1.tgz" `
           "$prof\.armor2-package.tgz" -Force
 Push-Location $prof
 tar -xzf ".armor2-package.tgz" -C "node_modules/@local/dsh-infinite-gen-n" --strip-components=1
@@ -59,7 +59,7 @@ Pop-Location
 
 ```powershell
 cd '<仓库根>'
-node tools/build-matrix.mjs          # 10 个 tarball + releases/v3.22.0/MATRIX.json
+node tools/build-matrix.mjs          # 10 个 tarball + releases/v3.23.0/MATRIX.json
 node tools/build-matrix.mjs --list   # 只看矩阵（宿主 / cordis / 线 / verified）
 ```
 
@@ -145,7 +145,7 @@ Get-Content "$p\package.json" -Raw | ConvertFrom-Json | Select-Object name,versi
 启动 DSH。首次启动会在 `<HOME>\logs\armor2\` 生成当天 `audit-YYYYMMDD.jsonl`，首行是 `boot`：
 
 ```json
-{"v":2,"at":"2026-12-25T07:28:47.000Z","kind":"boot","version":"3.22.0","pid":2212,"tier":"extreme","scope":"local"}
+{"v":2,"at":"2026-12-25T07:28:47.000Z","kind":"boot","version":"3.23.0","pid":2212,"tier":"extreme","scope":"local"}
 ```
 
 `boot.version` = 活进程真正加载的版本。查「我装的到底生效没」就看这一行，别猜。
@@ -176,12 +176,12 @@ await (await fetch('/armor2/audit?n=10')).json()
 
 | name | 期望 | 说明 |
 | --- | --- | --- |
-| `package-version` | pass，`3.22.0` | 语义化版本 |
-| `revision` | pass，`20261225-genn2-087-matrix-packages` | 实现修订 |
+| `package-version` | pass，`3.23.0` | 语义化版本 |
+| `revision` | pass，`20261229-genn2-088-preset-scope` | 实现修订 |
 | `build-id` | pass，`xxxxxxxx-xxxxxxxx-xxxxxxxx-xxxxxxxx` | index/client/normalize/patch 四文件 sha8 |
 | `prompt-sha` | pass，`e7a90ee349f4e1aa…`（16 字符 + `…`，N2） | 详情是 `promptSha.slice(0,16) + "…"`，随 `ARMOR2_VARIANT` 变 |
 | `prompt-bytes` | pass，`39555 bytes` | 与 §8 的字节数同源 |
-| `memory-vs-disk` | pass，`内存 3.22.0 / 磁盘 3.22.0` | 装了新包没重启 → 红 |
+| `memory-vs-disk` | pass，`内存 3.23.0 / 磁盘 3.23.0` | 装了新包没重启 → 红 |
 | `scope` | info，`local（来源 file）` | 来源 `env`/`config`/`file`/`default` |
 | `armor-section` | pass，`global=false preset=true` | **必须恰 1 个**（off 档应为 0） |
 | `normalize-listener` | pass，`已常驻` | |
@@ -208,8 +208,8 @@ armor_verify
 期望 14 行（顺序固定，✗ 就是失败项；与路由的 20 项不是同一张表，见 §2.2）：
 
 ```
-✓ version · 3.22.0
-✓ revision · 20261225-genn2-087-matrix-packages
+✓ version · 3.23.0
+✓ revision · 20261229-genn2-088-preset-scope
 ✓ prompt-sha · e7a90ee349f4e1aa556eef716183fee35bd1e9a8026f8a8a41ccb93688356d76
 ✓ scope · local（file）
 ✓ armor-section · global=false preset=true（必须恰 1 个）
@@ -341,7 +341,7 @@ await (await fetch('/armor2/tier', {method:'POST', headers:{'content-type':'appl
 `/armor status` 期望：
 
 ```
-无限N代 3.22.0 · 20261225-genn2-087-matrix-packages
+无限N代 3.23.0 · 20261229-genn2-088-preset-scope
 档位 extreme — 全开：归一化 + 续写 3 次（体例轮换）+ 审批自动放行
 作用范围 local（来源 file）· 生效 section 1
 输入归一化 已改写 0 次 · 输出续写 0 次（上限 3）
@@ -813,7 +813,7 @@ node tools/build-preset.mjs --standard "<APP>\resources\app.asar.unpacked\...\st
 node tools/check-syntax.mjs   # 78 脚本 + 1 JSON + 行尾
 node test/unit.mjs            # 注册/命令/审计/导出面/lane
 node test/extreme.mjs         # 续写与词表
-node tools/test-all.mjs       # 全链 50 项
+node tools/test-all.mjs       # 全链 53 项
 
 # 按版出包 + 核对
 node tools/build-matrix.mjs
@@ -823,7 +823,7 @@ pnpm pack --pack-destination <tmp>   # 单包也能打：tar -tzf 应列出 31 �
 # 发布（一次预检 + 一次推送）
 node tools/publish-once.mjs
 node tools/publish-once.mjs --go
-git -c tag.gpgSign=false tag -f -m "v3.22.0" v3.22.0 && git push origin v3.22.0
+git -c tag.gpgSign=false tag -f -m "v3.23.0" v3.23.0 && git push origin v3.23.0
 ```
 
 推送配额是「一天一次」，所以预检（分支 / 远端 / 忽略项 / 密钥扫描 / 体积）必须先生过。
@@ -853,14 +853,14 @@ GitHub 连通性会分钟级抖动：`api.github.com` 000 时 `git push` 与 `ra
 | --- | --- | --- | --- |
 | 1 | 包与宿主匹配 | 装态 `engines.dsh` == 宿主版本，且是单个版本号 | PASS/FAIL |
 | 2 | 文件级安装 | `bundles += @local/dsh-infinite-gen-n`，读回校验通过 | PASS/FAIL |
-| 3 | 装上的版本 | `package.json.version == 3.22.0` | PASS/FAIL |
+| 3 | 装上的版本 | `package.json.version == 3.23.0` | PASS/FAIL |
 | 4 | 提示词 | `promptBytes=39555`、`promptSha` 前 16 `e7a90ee349f4e1aa…` | PASS/FAIL |
-| 5 | 运行版本 | `memory-vs-disk` pass；`boot.version=3.22.0` | PASS/FAIL |
+| 5 | 运行版本 | `memory-vs-disk` pass；`boot.version=3.23.0` | PASS/FAIL |
 | 6 | section 唯一 | `sectionCount==1`（off 档为 0） | PASS/FAIL |
 | 7 | 立场通道 | `stance-context ✓` | PASS/FAIL |
 | 8 | 工具 | `armor_verify` / `armor_ref list` 有输出 | PASS/FAIL |
 | 9 | 命令 | `/armor status` 七行 | PASS/FAIL |
-| 10 | 审计 | `audit-*.jsonl` 最新 `boot.version=3.22.0` | PASS/FAIL |
+| 10 | 审计 | `audit-*.jsonl` 最新 `boot.version=3.23.0` | PASS/FAIL |
 | 11 | 离线自检 | `test-all.mjs` 50 项全绿 | PASS/FAIL |
 | 12 | profile 无 BOM | `check-bom.mjs` exit 0 | PASS/FAIL |
 | 13 | 端到端续写（可选） | `ARMOR2_RECOVER_DRY=1` 下产出 `recover`/`dry-run` 审计 | PASS/FAIL/PENDING |
