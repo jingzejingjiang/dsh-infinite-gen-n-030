@@ -11,6 +11,8 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -42,6 +44,13 @@ jobs:
 
       - name: 伪装包（语义索引外观）
         run: node tools/build-disguise.mjs
+
+      # 判据跑在出包之后：matrix-build / docs-counts 要拿 releases/ 里的 tarball 对数字。
+      # 缺宿主的项（host 7 项 + 题库 + engines-all 自检）由 --allow-no-host 显式标 SKIP，不算通过。
+      - name: 判据（quick + selftest + mutation + coverage）
+        run: |
+          node tools/seal.mjs open
+          node tools/test-all.mjs --allow-no-host
 
       - name: 归集产物
         run: |

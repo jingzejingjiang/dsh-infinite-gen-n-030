@@ -1,5 +1,23 @@
 # 更新日志
 
+## 未发版 — CI 跑判据、npm 12 兼容、文档体积对齐
+
+**症状**：`.github/workflows/packages.yml` 只做语法检查 + 出包，`tools/test-all.mjs` 的
+quick / selftest / mutation / coverage 从来没在 CI 跑过（`docs/RUNNER.md` 却写着在托管
+runner 上跑）。npm 12 起 `npm pack --json` 返回「以包名为键的对象」而不是数组，
+`build-matrix` / `build-multi` / `release` 在 npm 12 上直接
+`TypeError: Cannot read properties of undefined (reading 'filename')`。
+
+**改法**：
+- workflow 在 `build-disguise` 之后加一步：`node tools/seal.mjs open` →
+  `node tools/test-all.mjs --allow-no-host`（缺宿主的 8 项显式 SKIP）。
+- `build-matrix.mjs` / `build-multi.mjs` / `release.mjs` 解析 `npm pack --json`
+  两种形态都认（数组 / 对象）。
+- 文档里 3.22.0 的包体积数字与磁盘实测对齐（按版包 281,081–281,084 B、通用包 281,114 B、
+  多版本包 281,470 B），`docs-counts` 才能过。
+
+**验证**：`node tools/test-all.mjs --allow-no-host` → 42 项通过 0 败 8 跳过（缺 app.asar）。
+
 ## v3.22.0 — 每版宿主一个包，共用部分共用（10 版全覆盖）
 
 > 说明（现状）：自本版起**只有一条 workflow（`ci.yml`）**，宿主层 7 项与题库改为在装了 DSH 的机器上本地跑（见 `docs/RUNNER.md`）。本文更早条目里提到的自建 runner 与第二条 workflow 属历史记录，已不存在。

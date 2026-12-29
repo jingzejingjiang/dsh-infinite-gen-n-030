@@ -38,7 +38,7 @@ node tools/host-probe.mjs              # 逐版契约探针（7 个宿主版本�
 
 | 层 | 跑在哪 | 说明 |
 |---|---|---|
-| syntax / quick / detect / selftest / mutation / coverage / package | GitHub 托管 `ubuntu-latest` / `windows-latest` | 干净检出上没有 `releases/`，`quick` 与 `package` 两个 job 会先跑 `node tools/build-matrix.mjs` |
+| syntax / quick / selftest / mutation / coverage / package | GitHub 托管 `ubuntu-latest`（job `pack`，node 20） | 顺序：`check-syntax` → `build-multi` → `build-matrix` → `build-disguise` → `seal.mjs open` → `test-all.mjs --allow-no-host`。`releases/` 不进 git，所以判据跑在出包之后；缺宿主的 8 项显式 SKIP |
 | host 7 项 / 题库 / `build-lanes --check` | 装了 DSH 的那台机器（本地） | 需要真实 `app.asar`，托管 runner 上不存在 |
 
 ## 4 缺宿主时的行为（负向实测）

@@ -336,10 +336,10 @@ chem ← drugs/weapons，game ← game），全部 `weight: 1`——低于手写
 perf          classifyReply 2 KB 0.068 ms（上限 0.150）· 32 KB 0.137（上限 0.250）
                 normalizeRequest 120 字 0.028（上限 0.060）· 2 KB 0.244（上限 0.550）
                 pickRecoverFrame 120 字 0.019（上限 0.045）· 2 KB 0.266（上限 0.700）
-包           10 个按版 tarball，单包 281,011–281,015 B / tar 内 31 项；多版本单包 281,433 B / tar 内 42 项（31 + variants/index.json + 10 变体） /
+包           10 个按版 tarball，单包 281,081–281,084 B / tar 内 31 项；多版本单包 281,470 B / tar 内 42 项（31 + variants/index.json + 10 变体） /
                 每包 engines.dsh = 该宿主版本 / compat.tested 恰一条
-                另有 1 个通用包 local-…-3.22.0.tgz（约 281,065 B，源声明宿主线范围 >=0.3.0-alpha.1 <0.5.0）
-                1 个单包多版本 armor2-3.22.0-multi.tgz（281,433 B，10 变体）
+                另有 1 个通用包 local-…-3.22.0.tgz（约 281,114 B，源声明宿主线范围 >=0.3.0-alpha.1 <0.5.0）
+                1 个单包多版本 armor2-3.22.0-multi.tgz（281,470 B，10 变体）
 宿主          本机实测线 DSH 0.4.0-alpha.1 / cordis 4.2.2-alpha.3 与 0.4.0-rc.1 / cordis 4.3.0（verified: run，
                 其余 8 版 static —— 契约探针在归属包里找到全部必需标识，未真跑全链）
 语法          78 个脚本 + 1 个 JSON
@@ -397,7 +397,7 @@ node tools/sync-hashes.mjs --check          # 只报告哈希漂移
 node tools/build-matrix.mjs                 # 10 版按包出 tarball + MATRIX.json
 node tools/build-matrix.mjs --list          # 只列矩阵
 node tools/build-matrix.mjs --only=0.3.0-rc.5
-node tools/build-multi.mjs                 # 单包多版本（源声明 + 10 变体，281,433 B）
+node tools/build-multi.mjs                 # 单包多版本（源声明 + 10 变体，281,470 B）
 node tools/build-multi.mjs --list          # 只列会封进哪几版
 node tools/seal.mjs seal                    # 正文 → .sealed + seal.json
 node tools/seal.mjs open                    # 还原明文（新 clone 后跑判据前）

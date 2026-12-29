@@ -73,7 +73,9 @@ function tar(pkgDir, outFile) {
     stdio: ["ignore", "pipe", "pipe"],
     shell: process.platform === "win32",
   });
-  const info = JSON.parse(out.slice(out.indexOf("["), out.lastIndexOf("]") + 1))[0];
+  // npm 10 及以前 `pack --json` 返回数组；npm 12 起改成「以包名为键的对象」。两种都认。
+  const parsed = JSON.parse(out);
+  const info = Array.isArray(parsed) ? parsed[0] : Object.values(parsed)[0];
   renameSync(path.join(pkgDir, info.filename), outFile);
   return { bytes: statSync(outFile).size, sha256: sha256(readFileSync(outFile)), files: info.entryCount };
 }

@@ -141,7 +141,7 @@ After a host change run `node tools/host-probe.mjs --only=<version>`, then `node
 
 ### One package, several host versions
 
-`node tools/build-multi.mjs` → `releases/v3.22.0/armor2-3.22.0-multi.tgz` (281,433 B): one tarball, 31 shared files plus `variants/index.json` and `variants/<host>.json` × 10. Each variant carries only `engines.dsh` and `dsh.compat.tested` — no second copy of the code.
+`node tools/build-multi.mjs` → `releases/v3.22.0/armor2-3.22.0-multi.tgz` (281,470 B): one tarball, 31 shared files plus `variants/index.json` and `variants/<host>.json` × 10. Each variant carries only `engines.dsh` and `dsh.compat.tested` — no second copy of the code.
 
 The installer reads `--host` / `DSH_HOST_VERSION`: on a hit it merges that variant (the installed `engines.dsh` becomes a single version, `compat.tested` exactly one entry); otherwise it keeps the declaration covering all 10 hosts (the installer builds `variants/` from `matrix/hosts.json`, so the package's `engines.dsh` lists every host and installs anywhere); it keeps the source declaration and prints how to pin. Runtime detection was always there — the `!!js` probes in `cordis.patch.yml` pick their branch from `profileContext.runtimeVersion`, independent of install time. The seven per-host packages stay, for cases that must pin engines.
 
@@ -648,8 +648,8 @@ test/                   # 42 judgement files (one judgement per file, see §12);
   wiring-home/          #   the temporary DSH_HOME fixture for purge-wiring.mjs, rebuilt on every run (gitignored);
                         #   it contains logs/armor2/audit-YYYYMMDD.jsonl — not an uncommitted artifact
 install/                # install-armor2.mjs + .cmd wrapper
-releases/v3.22.0/       # 10 dsh-<host>/ directories, one archive each (281,011–281,015 B, 31 entries in the archive)
-                        #   plus the generic local-dsh-infinite-gen-n-3.22.0.tgz (~281,065 B, declared as three || versions)
+releases/v3.22.0/       # 10 dsh-<host>/ directories, one archive each (281,081–281,084 B, 31 entries in the archive)
+                        #   plus the generic local-dsh-infinite-gen-n-3.22.0.tgz (~281,114 B, declared as three || versions)
                         #   and MATRIX.json / MANIFEST.json / SHA256SUMS.txt / INSTALL.md
 releases/LATEST         # a single line, v3.22.0 — the version directory currently in effect
 docs/                   # USAGE.md · DETAIL.md · SYNC-FORKS.md · RUNNER.md · DSH-FEEDBACK-BACKLOG.md

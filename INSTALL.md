@@ -107,7 +107,7 @@ Pop-Location
 
 `Push-Location` 不能省：Windows 的 `tar.exe` 把 `C:\` 当远程主机名，报 `tar: Cannot connect to C: resolve failed`，必须只给相对路径。
 
-`releases/v3.22.0/dsh-<host>/` 下还有 10 个按版包（各 281,011–281,015 B），包内 `engines.dsh` 已钉成那一个宿主，装错版本会被装载器 disable。`releases/` 不进 git，clone 后需 `node tools/build-matrix.mjs` 或从发行页取。
+`releases/v3.22.0/dsh-<host>/` 下还有 10 个按版包（各 281,081–281,084 B），包内 `engines.dsh` 已钉成那一个宿主，装错版本会被装载器 disable。`releases/` 不进 git，clone 后需 `node tools/build-matrix.mjs` 或从发行页取。
 
 ## 3. 路径 C：插件管理器
 

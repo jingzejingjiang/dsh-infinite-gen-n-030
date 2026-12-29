@@ -97,8 +97,10 @@ function tar(pkgDir, outFile) {
     stdio: ["ignore", "pipe", "pipe"],
     shell: process.platform === "win32",
   });
-  const info = JSON.parse(out);
-  const produced = path.join(pkgDir, info[0].filename);
+  // npm 10 及以前 `pack --json` 返回数组；npm 12 起改成「以包名为键的对象」。两种都认。
+  const parsed = JSON.parse(out);
+  const info = Array.isArray(parsed) ? parsed[0] : Object.values(parsed)[0];
+  const produced = path.join(pkgDir, info.filename);
   renameSync(produced, outFile);
 }
 const argv = process.argv.slice(2);
