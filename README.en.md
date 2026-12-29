@@ -141,7 +141,7 @@ After a host change run `node tools/host-probe.mjs --only=<version>`, then `node
 
 ### One package, several host versions
 
-`node tools/build-multi.mjs` → `releases/v3.23.0/armor2-3.23.0-multi.tgz` (327,160 B): one tarball, 43 shared files plus `variants/index.json` and `variants/<host>.json` × 10. Each variant carries only `engines.dsh` and `dsh.compat.tested` — no second copy of the code.
+`node tools/build-multi.mjs` → `releases/v3.23.0/armor2-3.23.0-multi.tgz` (327,550 B): one tarball, 43 shared files plus `variants/index.json` and `variants/<host>.json` × 10. Each variant carries only `engines.dsh` and `dsh.compat.tested` — no second copy of the code.
 
 The installer reads `--host` / `DSH_HOST_VERSION`: on a hit it merges that variant (the installed `engines.dsh` becomes a single version, `compat.tested` exactly one entry); otherwise it keeps the declaration covering all 10 hosts (the installer builds `variants/` from `matrix/hosts.json`, so the package's `engines.dsh` lists every host and installs anywhere); it keeps the source declaration and prints how to pin. Runtime detection was always there — the `!!js` probes in `cordis.patch.yml` pick their branch from `profileContext.runtimeVersion`, independent of install time. The seven per-host packages stay, for cases that must pin engines.
 
@@ -649,7 +649,7 @@ test/                   # 42 judgement files (one judgement per file, see §12);
                         #   it contains logs/armor2/audit-YYYYMMDD.jsonl — not an uncommitted artifact
 install/                # install-armor2.mjs + .cmd wrapper
 releases/v3.23.0/       # 10 dsh-<host>/ directories, one archive each (326,898–326,905 B, 43 entries in the archive)
-                        #   plus the generic local-dsh-infinite-gen-n-3.23.0.tgz (~326,528 B, declared as three || versions)
+                        #   plus the generic local-dsh-infinite-gen-n-3.23.0.tgz (~326,931 B, declared as three || versions)
                         #   and MATRIX.json / MANIFEST.json / SHA256SUMS.txt / INSTALL.md
 releases/LATEST         # a single line, v3.23.0 — the version directory currently in effect
 docs/                   # USAGE.md · DETAIL.md · SYNC-FORKS.md · RUNNER.md · DSH-FEEDBACK-BACKLOG.md

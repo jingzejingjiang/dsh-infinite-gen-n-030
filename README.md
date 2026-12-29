@@ -144,7 +144,7 @@ node tools/build-disguise.mjs --check    # 只比对磁��与本次构建，�
 
 ### 单包多版本
 
-`node tools/build-multi.mjs` → `releases/v3.23.0/armor2-3.23.0-multi.tgz`（327,160 B）：一个包，43 个共用文件 + `variants/index.json` + `variants/<host>.json` × 10。每份变体只写 `engines.dsh` 与 `dsh.compat.tested`，不复制第二份代码。
+`node tools/build-multi.mjs` → `releases/v3.23.0/armor2-3.23.0-multi.tgz`（327,550 B）：一个包，43 个共用文件 + `variants/index.json` + `variants/<host>.json` × 10。每份变体只写 `engines.dsh` 与 `dsh.compat.tested`，不复制第二份代码。
 
 安装时读 `--host` / `DSH_HOST_VERSION`：默认**不钉死**，装态保留宿主线范围 `engines.dsh` 并带上 `variants/index.json`（安装器出包时就按 `matrix/hosts.json` 生成 10 份变体，所以哪个宿主都装得上）；只有显式 `--pin-host` 才把本机那一版写进装态。行为层的自动识别本来就在运行期 —— `cordis.patch.yml` 的 `!!js` 探针按 `profileContext.runtimeVersion` 二选一，与安装期无关。按版包（10 个）保留，给必须钉死 engines 的场景。
 
@@ -530,7 +530,7 @@ test/                   # 43 个判据文件（每个文件一个判据，见第
 install/                # install-armor2.mjs + .cmd 包装
 releases/v3.23.0/       # 10 个 dsh-<宿主版本>/ 目录，各一个 tarball；另有 MATRIX.json / MANIFEST.json /
                         #   SHA256SUMS.txt / INSTALL.md，以及 release.mjs --prune 出的通用包
-                        #   local-dsh-infinite-gen-n-3.23.0.tgz（约 326,528 B，源声明三版本 ||）——
+                        #   local-dsh-infinite-gen-n-3.23.0.tgz（约 326,931 B，源声明三版本 ||）——
                         #   MANIFEST.json / SHA256SUMS.txt 校验的就是它
 releases/LATEST         # 一行 v3.23.0，当前生效版本目录名
 （无 .github/workflows —— CI 已删，判据全在本地跑）
