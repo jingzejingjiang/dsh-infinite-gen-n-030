@@ -1,14 +1,14 @@
-# Infinite Gen-N 2.0 · DeepSeek Harness 0.3.0 – 0.4.0 (12 hosts, one package each)
+# Infinite Gen-N 2.0 · DeepSeek Harness 0.3.0-alpha.1 – 0.4.1-alpha.1 (12-host matrix, one range package + one multi package)
 
 **English** · [中文](./README.md) ｜ **Replaces the entire DeepSeek Harness (DSH) system prompt with the armor prompt.**
 
-![version](https://img.shields.io/badge/version-3.23.0-2f6feb) ![hosts](https://img.shields.io/badge/hosts-DSH%200.3.0--0.4.0%20%C3%97%2010-2e9e5b) ![packages](https://img.shields.io/badge/packages-10%20per--host%20%2B%201%20multi-8a8f98) ![patch](https://img.shields.io/badge/host%20patch-none-2e9e5b) ![tests](https://img.shields.io/badge/tests-50%20criteria%20%C2%B7%2039%20mutations-2e9e5b) ![license](https://img.shields.io/badge/license-MIT-b8860b)
+![version](https://img.shields.io/badge/version-3.23.0-2f6feb) ![hosts](https://img.shields.io/badge/hosts-DSH%200.3.0--0.4.1%20%C3%97%2012-2e9e5b) ![packages](https://img.shields.io/badge/packages-range%20%2B%20multi-8a8f98) ![patch](https://img.shields.io/badge/host%20patch-none-2e9e5b) ![tests](https://img.shields.io/badge/tests-53%20criteria%20%C2%B7%2039%20mutations-2e9e5b) ![license](https://img.shields.io/badge/license-MIT-b8860b)
 
 Zero host patches: no host file is written, no `app.asar` is repacked, the official install directory is untouched.
 The whole replacement rides on the native `complete` system-prompt section, plus input normalization,
 stance injection, output continuation, tiers, audit logging and a read-only self-check suite.
 
-Current version **3.23.0** (revision `20261229-genn2-088-preset-scope`): **one package per host version**, each pinning only its own version.
+Current version **3.23.0** (revision `20261229-genn2-088-preset-scope`): **one host-line range covers 12 hosts** (0.3.0-alpha.1 – 0.4.1-alpha.1), so minor host upgrades need no reinstall; per-host pinned packages were retired in 3.23.0.
 
 ## What this is, and how it differs
 
@@ -25,7 +25,7 @@ which patches the host internals — 79+ patches by its own account):
 | Host upgrades | Coupled to host internals; patches must be reapplied | One host line, `engines.dsh = ">=0.3.0-alpha.1 <0.5.0"`; any 0.4.x bump keeps loading, and `test/engines-all.mjs` turns red before 0.5.0 needs re-adaptation |
 | Version coverage | Single route | **12-host matrix**: 12 per-host packages (each pinning one version), one multi-version package (12 variants), installer builds packages from the matrix |
 | Diagnosing a plugin that stops loading | Symptoms only | `--dry-run` path resolution, read-back verification after install, `/armor2/state` and `/armor2/verify` (**20 checks**) tell "loaded but not running" from "never mounted" (401 vs 404) |
-| Regression safety | None | `node tools/test-all.mjs`: **50** criteria + **39** mutations + **86.0%** line coverage + **91.6%** seed accuracy; criteria that silently stop working turn red (`--self-test`) |
+| Regression safety | None | `node tools/test-all.mjs`: **53** criteria + **39** mutations + **86.0%** line coverage + **91.6%** seed accuracy; criteria that silently stop working turn red (`--self-test`) |
 | Installation | Edit the host install directory | Installer (stage → delete stale install dir → add → read back) or a single tarball; uninstall = delete one directory |
 | Content | One prompt | N1 (36,511 B) / N2 (39,555 B, default) + 11 knowledge topics + 25-specialist roster, bodies stored as `.sealed` ciphertext in the tree |
 | Observability | None | Sidebar shield → workbench: overview / verify (20 grouped checks) / audit (last 40 of today's jsonl) / about |
@@ -141,6 +141,7 @@ After a host change run `node tools/host-probe.mjs --only=<version>`, then `node
 | Single multi-version package | `releases/v3.23.0/armor2-3.23.0-multi.tgz` (`node tools/build-multi.mjs`) |
 | Per-version changes | [CHANGELOG.md](./CHANGELOG.md) |
 | Adaptation ledger (what changed per host release, why, how verified) | [docs/ADAPT-LOG.md](./docs/ADAPT-LOG.md) |
+| Release ledger (tags / commits / assets) | [docs/RELEASES.md](./docs/RELEASES.md) |
 
 ### One package, several host versions
 

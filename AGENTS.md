@@ -80,12 +80,17 @@ releases/v<ver>/    MATRIX.json（宿主矩阵 + 共用源指纹）与两条包�
    **仍然禁止** `*` / `^` / `~` / 开区间 / 空范围：`test/engines-all.mjs` 的 `parseEngines`
    守着这条纪律：允许「>=x <y」有界范围或 ≤3 条精确串；禁 `*` / `^` / `~` / 单边开区间。
 
-2. **远端只留一个 tag**。升版后删旧 tag：
+2. **tag 双轨：插件版本 + 官方最新宿主版本**。同一个 commit 上挂两条 annotated tag：
+   `v<插件版本>`（如 `v3.23.0`，装包的人按它挑）与 `v<官方最新宿主版本>`（如 `v0.4.1-alpha.1`，
+   我们发的「最新版」永远对齐官方最新宿主）。旧 tag 保留可查，不删；tag 只向前移，用 `git tag -f` 推进：
 
    ```powershell
-   git push origin ":refs/tags/v<旧版本>"
-   git tag -d v<旧版本>
+   git -c tag.gpgSign=false tag -f -a v3.23.0        -m "3.23.0 · 通用包 + multi 包"
+   git -c tag.gpgSign=false tag -f -a v0.4.1-alpha.1 -m "对齐 DSH 0.4.1-alpha.1"
+   git push --force <once-url> refs/tags/v3.23.0 refs/tags/v0.4.1-alpha.1
    ```
+
+   记在 [`docs/RELEASES.md`](docs/RELEASES.md)：哪条 commit、哪两条 tag、Release 挂了哪些资产。
 
 3. **升版本要同步 11 处**。注意 `test/docs.mjs` 只校验 `CREDITS.md` / `USAGE` / `README.md`
    三处，**另外 4 处漂了不会红**（表里标「无判据」），只能靠人记：

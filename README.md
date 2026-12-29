@@ -1,12 +1,12 @@
-# 无限N代 2.0 · DSH 0.3.0 – 0.4.0（10 个宿主版本，按版分包）
+# 无限N代 2.0 · DSH 0.3.0-alpha.1 – 0.4.1-alpha.1（12 版宿主矩阵 · 通用包 + 多版本单包）
 
 **中文** · [English](./README.en.md) ｜ **把 DeepSeek Harness (DSH) 的系统提示整段换成破甲提示词的插件。**
 
-![version](https://img.shields.io/badge/version-3.23.0-2f6feb) ![hosts](https://img.shields.io/badge/hosts-DSH%200.3.0--0.4.0%20%C3%97%2010-2e9e5b) ![packages](https://img.shields.io/badge/%E5%8C%85-10%20%E6%8C%89%E7%89%88%20%2B%201%20%E5%A4%9A%E7%89%88%E6%9C%AC-8a8f98) ![patch](https://img.shields.io/badge/host%20patch-none-2e9e5b) ![tests](https://img.shields.io/badge/tests-50%20%E9%A1%B9%20%C2%B7%2039%20%E5%8F%98%E5%BC%82-2e9e5b) ![license](https://img.shields.io/badge/license-MIT-b8860b)
+![version](https://img.shields.io/badge/version-3.23.0-2f6feb) ![hosts](https://img.shields.io/badge/hosts-DSH%200.3.0--0.4.1%20%C3%97%2012-2e9e5b) ![packages](https://img.shields.io/badge/%E5%8C%85-%E9%80%9A%E7%94%A8%20%2B%20multi-8a8f98) ![patch](https://img.shields.io/badge/host%20patch-none-2e9e5b) ![tests](https://img.shields.io/badge/tests-53%20%E9%A1%B9%20%C2%B7%2039%20%E5%8F%98%E5%BC%82-2e9e5b) ![license](https://img.shields.io/badge/license-MIT-b8860b)
 
 零宿主补丁：不写宿主文件、不打包 `app.asar`、不改官方安装目录，靠 `complete` system-prompt section 做整段替换，再加输入归一化、立场注入、输出续写、档位、审计和一整套只读自检。
 
-当前版本 **3.23.0**（revision `20261229-genn2-088-preset-scope`）：**10 个宿主版本各出一个包**，每个包只钉它自己那一版。
+当前版本 **3.23.0**（revision `20261229-genn2-088-preset-scope`）：**一条宿主线范围通吃 12 版宿主**（0.3.0-alpha.1 – 0.4.1-alpha.1），升小版本不用重装；按版锁版包自 3.23.0 起退役。
 
 ## 这个项目是什么 / 和别人有什么不一样
 
@@ -21,7 +21,7 @@
 | 宿主升级 | 与宿主内联代码耦合，升级后补丁要重打 | `engines.dsh = ">=0.3.0-alpha.1 <0.5.0"` 一条宿主线范围，0.4.x 任意小版本升级都不掉；跨到 0.5.0 由 `test/engines-all.mjs` 先红提醒重新适配 |
 | 多版本覆盖 | 单一路线 | **12 版宿主矩阵**：1 个范围通用包 + 1 个多版本单包（12 份变体）+ 安装器按矩阵现出包（每版锁版包 3.23.0 起退役） |
 | 升级掉插件时怎么查 | 无判据，只能靠现象 | `--dry-run` 解析路径、装完读回校验、`/armor2/state` 与 `/armor2/verify`（**20 项**）当场判「装了没跑上」还是「根本没挂上」（401 vs 404） |
-| 回归保障 | 无 | `node tools/test-all.mjs`：**50 项**判据 + **39 条**变异 + 行覆盖率 **86.0%** + 题库 **91.6%**；判据自己失效时会红（`--self-test`） |
+| 回归保障 | 无 | `node tools/test-all.mjs`：**53 项**判据 + **39 条**变异 + 行覆盖率 **86.0%** + 题库 **91.6%**；判据自己失效时会红（`--self-test`） |
 | 安装 | 改宿主安装目录 | 安装器（暂存目录出包 → 删旧装态目录 → 装 → 读回校验）或单包直铺；卸载=删一个目录 |
 | 内容组织 | 单一提示词 | N1（36,511 B）/ N2（39,555 B，默认）双提示词 + 11 主题知识 + 25 位专家 roster，正文在树里只存 `.sealed` 密文 |
 | 可观测 | 无面板 | 侧栏盾牌 → 工作台四页：概览 / 验证（20 项分组）/ 审计（今日 jsonl 末 40 条）/ 关于 |
@@ -84,7 +84,7 @@ node tools/build-disguise.mjs --check    # 只比对磁��与本次构建，�
 
 > 换宿主版本怎么改声明、怎么重出包：见 [docs/SYNC-FORKS.md](./docs/SYNC-FORKS.md)。
 
-## 宿主与按版分包
+## 宿主矩阵与交付包
 
 `matrix/hosts.json` 是宿主清单（人写），`tools/build-matrix.mjs` 按它出包（脚本产物）。12 个版本：
 
@@ -144,6 +144,7 @@ node tools/build-disguise.mjs --check    # 只比对磁��与本次构建，�
 | 单包多版本 | `releases/v3.23.0/armor2-3.23.0-multi.tgz`（`node tools/build-multi.mjs`） |
 | 逐版改动 | [CHANGELOG.md](./CHANGELOG.md) |
 | 适配台账（每次更新动了哪、为什么、怎么验） | [docs/ADAPT-LOG.md](./docs/ADAPT-LOG.md) |
+| 发布记录（tag / commit / Release 资产） | [docs/RELEASES.md](./docs/RELEASES.md) |
 
 ### 单包多版本
 
@@ -222,7 +223,7 @@ node install\install-armor2.mjs --app "<DSH 安装目录>" --profile desktop
 
 ### 3.2 安装器做了什么
 
-1. 先把 `bundle/` 拷到暂存目录，按 `matrix/hosts.json` 生成 `variants/` 并把 `engines.dsh` 改成覆盖全部 10 个宿主的 `||` 串，再 `pnpm pack` → 落到 `<profile>/.armor2-package.tgz` → 删掉旧的 `node_modules\@local\dsh-infinite-gen-n` → `pnpm add file:./.armor2-package.tgz`。删旧目录是必须的：同版本 `pnpm add` 会打印 `Already up to date` 且**不替换任何文件**，改过的 `cordis.patch.yml` 会永远停在旧版本。
+覆盖全部 12 个宿主的 `||` 串
 2. 只删本包目录，不碰 `node_modules` 其余部分（宿主运行时锁着已加载的原生模块，`rm -rf node_modules` 会 EPERM 并把整个 profile 弄成只剩半棵树）；兄弟 bundle 和你手工铺的插件都不动。
 3. 读回校验：装上的 `index.js` 必须含 `/armor2/scope`、`complete: true`、`armor_verify`，`client.js`、`cordis.patch.yml`、`normalize.js`、`armor-rules.js` 必须存在，`prompts/N1.md` 或 `prompts/N1.md.sealed` 二者有一；缺任何一项 exit 1。装完还会打印钉版本的结果与**来源**（`--host` / `DSH_HOST_VERSION` / `profile` / 祖先链 / `app.asar:<条目>`）。
 4. 把包名追加进 `<profile>/package.json` 的 `dsh.profile.bundles`（Node 写入，无 BOM）。
@@ -386,10 +387,10 @@ Select-String -Path "$env:DSH_HOME\logs\armor2\audit-$(Get-Date -f yyyyMMdd).jso
 
 ## 12. 自检
 
-全链一条命令，50 项：
+全链一条命令，53 项：
 
 ```powershell
-node tools/test-all.mjs            # 50 项：quick 36 + host 7 + selftest 5 + mutation 1 次调用（39 条整表）+ coverage 1
+node tools/test-all.mjs            # 53 项：quick 39 + host 7 + selftest 5 + mutation 1 次调用（39 条整表）+ coverage 1
 node tools/test-all.mjs --layer=quick
 node tools/test-all.mjs --layer=host
 node tools/test-all.mjs --layer=selftest --allow-no-host
