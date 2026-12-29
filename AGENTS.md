@@ -13,6 +13,8 @@
 DSH 插件 `@local/dsh-infinite-gen-n`，当前 **3.22.0**，`REVISION 20261225-genn2-087-matrix-packages`。
 仓库：`https://github.com/jingzejingjiang/dsh-infinite-gen-n-030`，许可 MIT。
 
+第三方从零安装看根目录 [`INSTALL.md`](INSTALL.md)（路径 A 从仓库装 / 路径 B 只有 tarball / 验收 / 失败点表）；本文件只管「改完不炸」。
+
 上游是 `Minglink/dsh-infinite-gen-n`。路线差异：**他们修宿主内部（79+ 补丁），我们零宿主补丁**，
 只用 `complete` system-prompt section + 输出侧续写。所以换 DSH 版本时我们的风险面小，但功能上限也低。
 
@@ -123,7 +125,7 @@ releases/v<ver>/    每版一个目录，只留当前版本；`dsh-<host>/` 下�
 ```powershell
 cd '<仓库根>'
 
-# 1 语法与行尾（含 JSON 可解析、LF 检查）→ 76 个脚本 + 1 个 JSON
+# 1 语法与行尾（含 JSON 可解析、LF 检查）→ 77 个脚本 + 1 个 JSON
 node tools/check-syntax.mjs
 
 # 1b 改了 prompts/ knowledge/ specialists/ 里的正文 → 重新封包（树里只入密文）
@@ -133,8 +135,9 @@ node tools/seal.mjs verify
 # 2 如果改了领域规则源（data/seeds340.json 或映射），先重新生成
 node tools/build-lanes.mjs
 
-# 3 文档里的 sha/字节 → 磁盘实物
+# 3 文档里的 sha/字节 → 磁盘实物；界面/文档图也要重出
 node tools/sync-hashes.mjs
+node tools/build-docs-assets.mjs
 
 # 4 重出 10 个按版包（matrix-build 属 quick 层，拿旧包比新源码必红，所以必须在全链之前）
 node tools/build-matrix.mjs
@@ -242,7 +245,7 @@ node tools/build-lanes.mjs --check
 | `matrix-build.mjs` | 10 版按版包：`engines.dsh` 钉一个宿主、`compat.tested` 恰一条、共用文件 sha 一致、`MATRIX.json` 与实物一致；多版本包：engines 范围覆盖全部变体 |
 | `installed-parity.mjs` | 仓库 ↔ 装态 ↔ tarball 三方一致 |
 | `no-bare-system.mjs` | 不靠 `system` 角色兜底（没 system 消息时不伪造） |
-| `docs.mjs` / `docs-refs.mjs` | 文档里的 sha/字节/版本/路径/路由/审计 kind 与实物一致 |
+| `docs.mjs` / `docs-refs.mjs` | 文档里的 sha/字节/版本/路径/路由/审计 kind 与实物一致；`docs-refs` 另外**真解析** `docs/assets/*.svg`（XML 非法即红，属性值里混同种引号就是这条抓的）并跑 `build-docs-assets --check` 比对预览图与实物数值 |
 | `docs-counts.mjs` | 文档里写死的**计数与体积**（版本数、共用文件数、变体数、包体积区间、tar 项数、probe provenance）与磁盘实物一致 |
 | `manifest.mjs` | `files` ↔ 磁盘、知识索引 ↔ 磁盘、locale 键一致、安装读回校验点名 client+patch |
 | `disk-version.mjs` | 装态 `package.json` 读不到/带 BOM/version 空 都必须判红（fail closed） |
@@ -296,6 +299,7 @@ chem ← drugs/weapons，game ← game），全部 `weight: 1`——低于手写
 
 | 症状 | 原因 | 修法 |
 |---|---|---|
+| README 里的图「损坏」/ 显示成原始文本 | SVG 属性值里混进了同种引号：`font-family="system-ui, … "Segoe UI" …"` 提前结束属性，整份不是合法 XML，浏览器与 GitHub 直接不渲染 | 字体名一律写单引号 `'Segoe UI'`；跑 `node tools/build-docs-assets.mjs` 重出，`test/docs-refs.mjs` 会真解析守这条 |
 | 替换「成功」但文件没变 | `apply_patch` 只给上下文不给改动 | 改完必须回读 |
 | `node -e` 里正则/反引号被吃掉 | PowerShell 把 `` ` `` 与 `$` 当转义 | 含引号/反引号的逻辑写成 `.mjs` 再跑 |
 | `tar: Cannot connect to C: resolve failed` | Windows `tar.exe` 把 `C:\…` 当远程主机 | `Push-Location` + 只给相对路径 |
@@ -337,7 +341,7 @@ perf          classifyReply 2 KB 0.068 ms（上限 0.150）· 32 KB 0.137（上�
                 1 个单包多版本 armor2-3.22.0-multi.tgz（281,433 B，10 变体）
 宿主          本机实测线 DSH 0.4.0-alpha.1 / cordis 4.2.2-alpha.3 与 0.4.0-rc.1 / cordis 4.3.0（verified: run，
                 其余 8 版 static —— 契约探针在归属包里找到全部必需标识，未真跑全链）
-语法          76 个脚本 + 1 个 JSON
+语法          77 个脚本 + 1 个 JSON
 ```
 
 `pickRecoverFrame` 与 `classifyReply` 的 2 KB 档余量现在是 2.3× / 1.8×（早前只有 1.4–1.5×）。
@@ -382,7 +386,9 @@ node tools/coverage.mjs --min=80 --json > coverage.json
 node tools/coverage-summary.mjs coverage.json
 node tools/mutation-run.mjs --list          # 变异清单（39 条）
 node tools/mutation-run.mjs                 # 整表跑（STALE / MISSED 都算红）
-node tools/check-syntax.mjs                 # 76 脚本 + JSON + 行尾
+node tools/check-syntax.mjs                 # 77 脚本 + JSON + 行尾
+node tools/build-docs-assets.mjs            # 重出 docs/assets 三页 × 中英预览图
+node tools/build-docs-assets.mjs --check    # 只比对，图与实物数值漂了就红
 node tools/normalize-eol.mjs --check        # 只报告 CRLF
 node tools/sync-hashes.mjs --check          # 只报告哈希漂移
 node tools/build-matrix.mjs                 # 10 版按包出 tarball + MATRIX.json

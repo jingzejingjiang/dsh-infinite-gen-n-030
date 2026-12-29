@@ -2,11 +2,33 @@
 
 **中文** · [English](./README.en.md) ｜ **把 DeepSeek Harness (DSH) 的系统提示整段换成破甲提示词的插件。**
 
-![version](https://img.shields.io/badge/version-3.22.0-2f6feb) ![hosts](https://img.shields.io/badge/hosts-DSH%200.3.0--0.4.0%20%C3%97%207-2e9e5b) ![packages](https://img.shields.io/badge/%E5%8C%85-%E6%AF%8F%E5%AE%BF%E4%B8%BB%E4%B8%80%E4%B8%AA%EF%BC%8C%E6%AF%8F%E5%8C%85%E9%92%89%201%20%E7%89%88-8a8f98) ![patch](https://img.shields.io/badge/host%20patch-none-2e9e5b) ![ui](https://img.shields.io/badge/ui-%E4%B8%AD%E6%96%87-b8860b)
+![version](https://img.shields.io/badge/version-3.22.0-2f6feb) ![hosts](https://img.shields.io/badge/hosts-DSH%200.3.0--0.4.0%20%C3%97%2010-2e9e5b) ![packages](https://img.shields.io/badge/%E5%8C%85-10%20%E6%8C%89%E7%89%88%20%2B%201%20%E5%A4%9A%E7%89%88%E6%9C%AC-8a8f98) ![patch](https://img.shields.io/badge/host%20patch-none-2e9e5b) ![tests](https://img.shields.io/badge/tests-50%20%E9%A1%B9%20%C2%B7%2039%20%E5%8F%98%E5%BC%82-2e9e5b) ![license](https://img.shields.io/badge/license-MIT-b8860b)
 
 零宿主补丁：不写宿主文件、不打包 `app.asar`、不改官方安装目录，靠 `complete` system-prompt section 做整段替换，再加输入归一化、立场注入、输出续写、档位、审计和一整套只读自检。
 
 当前版本 **3.22.0**（revision `20261225-genn2-087-matrix-packages`）：**10 个宿主版本各出一个包**，每个包只钉它自己那一版。
+
+## 这个项目是什么 / 和别人有什么不一样
+
+一句话：**给 DSH 换一套系统提示的运行时层**，不是补丁包。系统提示整段换成 N2（39,555 B），
+同时在请求进模型前做归一化、把立场与骨架挂进系统提示、在输出侧判拒并续写，全部落在宿主公开 seam 上。
+
+与上游 [Minglink/dsh-infinite-gen-n](https://github.com/Minglink/dsh-infinite-gen-n) 的路线差别，以及这套实现自己带来的东西：
+
+| 维度 | 上游路线（改宿主内部，其仓库自述 79+ 处补丁） | 本项目 |
+|---|---|---|
+| 宿主改动 | 直接打补丁进宿主代码 | **0 处**：只装进 `profiles/<name>/node_modules/@local/dsh-infinite-gen-n`，`app.asar` 字节不变 |
+| 宿主升级 | 与宿主内联代码耦合，升级后补丁要重打 | `engines.dsh = ">=0.3.0-alpha.1 <0.5.0"` 一条宿主线范围，0.4.x 任意小版本升级都不掉；跨到 0.5.0 由 `test/engines-all.mjs` 先红提醒重新适配 |
+| 多版本覆盖 | 单一路线 | **10 版宿主矩阵**：10 个按版包（每包钉一个宿主）+ 1 个多版本单包（10 份变体）+ 安装器按矩阵现出包 |
+| 升级掉插件时怎么查 | 无判据，只能靠现象 | `--dry-run` 解析路径、装完读回校验、`/armor2/state` 与 `/armor2/verify`（**20 项**）当场判「装了没跑上」还是「根本没挂上」（401 vs 404） |
+| 回归保障 | 无 | `node tools/test-all.mjs`：**50 项**判据 + **39 条**变异 + 行覆盖率 **86.0%** + 题库 **91.6%**；判据自己失效时会红（`--self-test`） |
+| 安装 | 改宿主安装目录 | 安装器（暂存目录出包 → 删旧装态目录 → 装 → 读回校验）或单包直铺；卸载=删一个目录 |
+| 内容组织 | 单一提示词 | N1（36,511 B）/ N2（39,555 B，默认）双提示词 + 11 主题知识 + 25 位专家 roster，正文在树里只存 `.sealed` 密文 |
+| 可观测 | 无面板 | 侧栏盾牌 → 工作台四页：概览 / 验证（20 项分组）/ 审计（今日 jsonl 末 40 条）/ 关于 |
+| 许可 | 见上游 | MIT，上游条款与唯一可能的例外文件单列在 [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md) |
+
+想直接装：看 **[INSTALL.md](./INSTALL.md)**（路径 A 从仓库装，一行 `--dry-run` 再真装）。
+想改代码：看 **[AGENTS.md](./AGENTS.md)**（改完八步，含"哪些坑会让判据假绿"）。
 
 ## 界面
 
@@ -31,8 +53,11 @@
 | 工作台 | `sidebar.panellist`（order 40）+ `main` | 概览 / 验证 / 审计 / 关于 |
 | ~~状态条~~ / ~~输入框徽标~~ | ~~`conversation.view`（order 30）~~ / ~~`conversation.input.dock`~~ | **都已删除**：不注册这两个 slot，会话页签里不再出现「无限N代」，输入框上方也不再多一个点；状态与开关都在工作台里 |
 
-预览图由 `node tools/gen-preview.mjs` 按 `bundle/client.js` 的尺寸与配色生成（SVG，随界面一起更新），
-不是某台机器的截图。
+预览图由 `node tools/build-docs-assets.mjs` 生成（`tools/gen-preview.mjs` 是它的旧入口，仍然可用）：
+数值取自磁盘实物 —— 版本与 revision 读 `bundle/package.json` / `bundle/index.js`，提示词字节与 sha 读
+`bundle/seal.json`，自检项数取 `/armor2/verify` 的 20 项。字体名一律用单引号写，
+因为属性值里出现双引号会让整个 SVG 不是合法 XML、浏览器与 GitHub 都渲染成「图片损坏」——
+`test/docs-refs.mjs` 会真解析 `docs/assets/` 下的每个 SVG 守住这条。
 
 > 换宿主版本怎么改声明、怎么重出包：见 [docs/SYNC-FORKS.md](./docs/SYNC-FORKS.md)。
 
@@ -98,7 +123,7 @@
 
 `node tools/build-multi.mjs` → `releases/v3.22.0/armor2-3.22.0-multi.tgz`（281,433 B）：一个包，31 个共用文件 + `variants/index.json` + `variants/<host>.json` × 10。每份变体只写 `engines.dsh` 与 `dsh.compat.tested`，不复制第二份代码。
 
-安装时读 `--host` / `DSH_HOST_VERSION`：命中就合并对应变体（装态 `engines.dsh` 变成单一版本、`compat.tested` 恰一条），未识别则保留「覆盖全部 10 个宿主」的声明并打印钉法（安装器出包时就按 `matrix/hosts.json` 生成 `variants/`，包里 `engines.dsh` 是全部宿主的 `||` 串，所以哪个宿主都装得上）。行为层的自动识别本来就在运行期 —— `cordis.patch.yml` 的 `!!js` 探针按 `profileContext.runtimeVersion` 二选一，与安装期无关。按版包（10 个）保留，给必须钉死 engines 的场景。
+安装时读 `--host` / `DSH_HOST_VERSION`：默认**不钉死**，装态保留宿主线范围 `engines.dsh` 并带上 `variants/index.json`（安装器出包时就按 `matrix/hosts.json` 生成 10 份变体，所以哪个宿主都装得上）；只有显式 `--pin-host` 才把本机那一版写进装态。行为层的自动识别本来就在运行期 —— `cordis.patch.yml` 的 `!!js` 探针按 `profileContext.runtimeVersion` 二选一，与安装期无关。按版包（10 个）保留，给必须钉死 engines 的场景。
 
 ### 正文加密
 
@@ -148,6 +173,8 @@ DSH 的 system prompt 允许一个 `complete: true` 的 section 顶掉全部默�
 0.2.2 上装不了：那一版没有 `complete` section，只能打宿主补丁，本插件刻意放弃这条路。
 
 ## 3. 安装
+
+**第三方 / 新机器请先看 [`INSTALL.md`](INSTALL.md)**：一页纸，路径 A（从仓库装，推荐）、路径 B（只有 tarball）、验收与失败点表。本节是同一套流程的展开说明。
 
 ### 3.1 三步
 
@@ -346,7 +373,7 @@ node tools/test-all.mjs --json     # 机读
 单条判据（末行 `…-OK`、exit 0 为通过；逐项数在 `test/` 目录与 [docs/USAGE.md](./docs/USAGE.md)）：
 
 ```powershell
-node tools/check-syntax.mjs        # 76 个脚本语法 + 1 个 JSON 可解析 + 行尾全 LF
+node tools/check-syntax.mjs        # 77 个脚本语法 + 1 个 JSON 可解析 + 行尾全 LF
 node test/docs.mjs                 # CREDITS 哈希 / USAGE 版本与 N2 字节 / README 版本行
 node test/docs-refs.mjs            # README 的路径 / 工具名 / 路由 / 审计 kind ↔ 代码与磁盘
 node test/manifest.mjs             # files 清单 / 知识索引 / locale 键 / 安装读回校验
@@ -394,7 +421,7 @@ node tools/mutation-run.mjs        # 变异测试：39 条整表，锚点未命�
 跑这四条最便宜，也最常被忽略（数值口径以代码与磁盘为准）：
 
 ```text
-node tools/check-syntax.mjs  → SYNTAX-OK（76 个脚本语法正确，1 个 JSON 可解析，行尾全 LF）
+node tools/check-syntax.mjs  → SYNTAX-OK（77 个脚本语法正确，1 个 JSON 可解析，行尾全 LF）
 node test/docs.mjs           → DOCS-OK（文档里的哈希与版本全部等于磁盘实物）
 node test/docs-refs.mjs      → DOCS-REFS-OK（README 的路径/工具/路由/文件名与实物一致）
 node test/manifest.mjs       → MANIFEST-OK（四份清单与磁盘实物一致）

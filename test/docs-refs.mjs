@@ -96,6 +96,115 @@ if (reasonSeg) {
   console.log("  skip reason   README " + docReasons.length + " 例（代码共 " + codeReasons.size + " 种）· 幽灵 " + phantomReasons.length);
 }
 
+/* 7. 文档图：docs/assets/*.svg 必须是合法 XML，且与生成器一致
+ *
+ * 为什么要有：字体名写成 font-family="system-ui, … "Segoe UI" …" 时，属性值里多出来的双引号
+ * 提前结束属性，整份 SVG 不是合法 XML —— 浏览器与 GitHub 都直接渲染失败，肉眼看就是「图片损坏」，
+ * 而仓库里没有任何报错。这里做两件事：真解析每个 SVG（失败就红），再跑一次生成器的 --check
+ * （图与实物数值漂了也红）。 */
+function xmlError(src) {
+  const s = String(src);
+  if (s.includes("\u0000")) return "含 NUL 字节";
+  const stack = [];
+  let i = 0;
+  const skipDecl = /^\s*<\?xml[\s\S]*?\?>/;
+  const m0 = s.match(skipDecl);
+  if (m0) i = m0[0].length;
+  while (i < s.length) {
+    const lt = s.indexOf("<", i);
+    if (lt < 0) break;
+    let text = s.slice(i, lt);
+    for (const amp of text.matchAll(/&([^;\s]*)/g)) {
+      if (!/^(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+)$/.test(amp[1])) return "未转义的 &：「" + amp[0].slice(0, 20) + "」";
+    }
+    if (s.startsWith("<!--", lt)) {
+      const end = s.indexOf("-->", lt);
+      if (end < 0) return "注释未闭合";
+      i = end + 3;
+      continue;
+    }
+    if (s.startsWith("<!", lt)) {
+      const end = s.indexOf(">", lt);
+      if (end < 0) return "声明未闭合";
+      i = end + 1;
+      continue;
+    }
+    if (s.startsWith("</", lt)) {
+      const end = s.indexOf(">", lt);
+      if (end < 0) return "闭合标签未结束";
+      const name = s.slice(lt + 2, end).trim();
+      const top = stack.pop();
+      if (top !== name) return `闭合标签 ${name} 与开标签 ${top} 不匹配`;
+      i = end + 1;
+      continue;
+    }
+    /* 开标签：tagName (attr="value")* ('>' | '/>') */
+    let j = lt + 1;
+    while (j < s.length && !/[\s/>]/.test(s[j])) j += 1;
+    const name = s.slice(lt + 1, j);
+    if (!name) return `位置 ${lt} 处的 < 不是标签`;
+    let selfClose = false;
+    for (;;) {
+      while (j < s.length && /\s/.test(s[j])) j += 1;
+      if (j >= s.length) return `标签 ${name} 未闭合`;
+      if (s[j] === ">") { j += 1; break; }
+      if (s[j] === "/" && s[j + 1] === ">") { selfClose = true; j += 2; break; }
+      const attrStart = j;
+      while (j < s.length && !/[\s=/>]/.test(s[j])) j += 1;
+      const attrName = s.slice(attrStart, j);
+      if (!attrName) return `标签 ${name} 的属性名解析失败（位置 ${j}）`;
+      while (j < s.length && /\s/.test(s[j])) j += 1;
+      if (s[j] !== "=") return `标签 ${name} 的属性 ${attrName} 缺 =`;
+      j += 1;
+      while (j < s.length && /\s/.test(s[j])) j += 1;
+      const quote = s[j];
+      if (quote !== '"' && quote !== "'") return `标签 ${name} 的属性 ${attrName} 值没有引号`;
+      const valStart = j + 1;
+      const valEnd = s.indexOf(quote, valStart);
+      if (valEnd < 0) return `标签 ${name} 的属性 ${attrName} 值未闭合`;
+      const value = s.slice(valStart, valEnd);
+      if (/[<>]/.test(value)) return `标签 ${name} 的属性 ${attrName} 值里有 < 或 >`;
+      j = valEnd + 1;
+      /* 值后面必须是空白、'/' 或 '>'：写成 "a "Segoe UI" b" 时这里会落在字母上，
+         正是「属性值里混了双引号」的那个 bug。 */
+      if (j < s.length && !/[\s/>]/.test(s[j])) {
+        return `标签 ${name} 的属性 ${attrName} 值后面粘了字符 "${s[j]}"（多半是值里混入了同种引号）`;
+      }
+    }
+    if (!selfClose) stack.push(name);
+    i = j;
+  }
+  if (stack.length) return "未闭合标签：" + stack.join(", ");
+  return null;
+}
+
+const assetDir = join(ROOT, "docs", "assets");
+const assets = existsSync(assetDir)
+  ? (await import("node:fs")).readdirSync(assetDir).filter((f) => f.endsWith(".svg")).sort()
+  : [];
+const badAssets = [];
+for (const f of assets) {
+  const err = xmlError(readFileSync(join(assetDir, f), "utf8"));
+  if (err) badAssets.push(f + "：" + err);
+}
+if (!assets.length) problems.push("docs/assets 里没有 SVG（预览图丢了）");
+if (badAssets.length) problems.push("docs/assets 里的 SVG 不是合法 XML：" + badAssets.join("；"));
+
+let assetDrift = "";
+try {
+  const { execFileSync } = await import("node:child_process");
+  const out = execFileSync(process.execPath, [join(ROOT, "tools", "build-docs-assets.mjs"), "--check"], {
+    cwd: ROOT,
+    encoding: "utf8",
+    timeout: 60_000,
+  });
+  if (!/DOCS-ASSETS-OK/.test(out)) assetDrift = out.trim().split("\n").slice(-1)[0] || "生成器 --check 未报 OK";
+} catch (e) {
+  assetDrift = String((e && (e.stdout || e.message)) || e).trim().split("\n").slice(-1)[0] || "生成器 --check 失败";
+}
+if (assetDrift) problems.push("预览图与生成器不一致（跑 node tools/build-docs-assets.mjs）：" + assetDrift);
+console.log("  预览图        " + assets.length + " 个 SVG · XML 非法 " + badAssets.length + " · 与生成器漂移 " + (assetDrift ? 1 : 0));
+
 if (problems.length) {
   console.log("\n违反项：");
   for (const p of problems) console.log("  - " + p);
