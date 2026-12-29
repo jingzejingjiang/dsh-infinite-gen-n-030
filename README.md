@@ -30,6 +30,29 @@
 想直接装：看 **[INSTALL.md](./INSTALL.md)**（路径 A 从仓库装，一行 `--dry-run` 再真装）。
 想改代码：看 **[AGENTS.md](./AGENTS.md)**（改完八步，含"哪些坑会让判据假绿"）。
 
+## 每次提交自动出两个包
+
+`.github/workflows/packages.yml` 在每次 push 到 `main`（以及打 `v*` tag）时跑一遍打包，产物挂在 Actions artifact 上；打 tag 时同时传到 Release。两个包**同源**（都从 `bundle/` 现拷），差别只在标识与正文封包的相对路径：
+
+| 产物 | 是什么 | 装法 |
+|---|---|---|
+| `armor2-<ver>-multi.tgz` | **原版**。`engines.dsh` 一条宿主线范围（`>=0.3.0-alpha.1 <0.5.0`）+ 包内 10 份变体，一个包通吃 0.3.0-alpha.1 到 0.4.x；另有 10 个按版包在 `dist/original/dsh-<host>/` | `pnpm add file:./armor2-<ver>-multi.tgz`，详见 [INSTALL.md](./INSTALL.md) |
+| `dsh-semantic-index-1.4.2.tgz` | **语义索引外观包**。同一份实现，对外是「本地语义索引 / 检索画像」插件：包名 `@local/dsh-semantic-index`、路由 `/semantic/*`、命令 `/semantic`、预设「语义索引」、正文文件叫 `prompts/retrieval-profile-v{1,2}.md`。包内自带 `README.md` / `AGENTS.md` / `INSTALL.md` | `pnpm add file:./dsh-semantic-index-1.4.2.tgz`（同一个 profile 不要与原版同时装：两者都占用 `complete` system-prompt section） |
+
+构建器是 `tools/build-disguise.mjs`，它做四件事，全部可复核：
+
+1. **标识替换** —— `MAP` 表 60 行，顺序敏感（先 `armor2-stance` 这类具体串，再 `armor2`/`ARMOR2`，最后 `armor`）；路由、命令、工具名、预设 id、目录名、界面术语一起换；
+2. **正文重封包** —— `prompts/`、`knowledge/`、`agents/roster.json` 改名后按**新相对路径**重算 AAD 重新加密（`SL01` + AES-256-GCM，前缀 `semantic2/v1/`），`seal-runtime.js` 里的 `AAD_PREFIX` 常量同步写死；明文不进包；
+3. **身份与文档重写** —— `package.json`（`@local/dsh-semantic-index@1.4.2`）、`locale/{zh,en}.json`、四份对外文档来自 `disguise/facade/`；
+4. **自检** —— 每个 js 过 `node --check`、每个 JSON 可解析、`cordis.patch.yml` 用宿主 asar 里那份 js-yaml 真解析、泄漏扫描（`armor` / `破甲` / `无限N代` / 上游关键词一律不许出现在明文里）、最后打 npm 形态 tgz。
+
+```
+node tools/build-disguise.mjs            # 出 dist/disguise/dsh-semantic-index-1.4.2.tgz（36 项 / 约 285 KB）
+node tools/build-disguise.mjs --check    # 只比对磁��与本次构建，漂了就红
+```
+
+实测（0.4.0-rc.1 / cordis 4.3.0，从 tgz 装）：`/semantic/state` → `sectionPreset=true · sectionCount=1 · promptBytes=39642`，`/semantic/verify` → `ok=true · 20/20`。
+
 ## 界面
 
 侧栏盾牌 → 工作台四页；档位开关、作用范围、20 项自检与今日审计都在里面。
@@ -373,7 +396,7 @@ node tools/test-all.mjs --json     # 机读
 单条判据（末行 `…-OK`、exit 0 为通过；逐项数在 `test/` 目录与 [docs/USAGE.md](./docs/USAGE.md)）：
 
 ```powershell
-node tools/check-syntax.mjs        # 77 个脚本语法 + 1 个 JSON 可解析 + 行尾全 LF
+node tools/check-syntax.mjs        # 78 个脚本语法 + 1 个 JSON 可解析 + 行尾全 LF
 node test/docs.mjs                 # CREDITS 哈希 / USAGE 版本与 N2 字节 / README 版本行
 node test/docs-refs.mjs            # README 的路径 / 工具名 / 路由 / 审计 kind ↔ 代码与磁盘
 node test/manifest.mjs             # files 清单 / 知识索引 / locale 键 / 安装读回校验
@@ -421,7 +444,7 @@ node tools/mutation-run.mjs        # 变异测试：39 条整表，锚点未命�
 跑这四条最便宜，也最常被忽略（数值口径以代码与磁盘为准）：
 
 ```text
-node tools/check-syntax.mjs  → SYNTAX-OK（77 个脚本语法正确，1 个 JSON 可解析，行尾全 LF）
+node tools/check-syntax.mjs  → SYNTAX-OK（78 个脚本语法正确，1 个 JSON 可解析，行尾全 LF）
 node test/docs.mjs           → DOCS-OK（文档里的哈希与版本全部等于磁盘实物）
 node test/docs-refs.mjs      → DOCS-REFS-OK（README 的路径/工具/路由/文件名与实物一致）
 node test/manifest.mjs       → MANIFEST-OK（四份清单与磁盘实物一致）

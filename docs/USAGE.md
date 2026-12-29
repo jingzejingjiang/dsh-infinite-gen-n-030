@@ -810,7 +810,7 @@ cd '<仓库根>'
 node tools/build-preset.mjs --standard "<APP>\resources\app.asar.unpacked\...\standard.patch.yml"
 
 # 自检（改任何代码后必跑）
-node tools/check-syntax.mjs   # 77 脚本 + 1 JSON + 行尾
+node tools/check-syntax.mjs   # 78 脚本 + 1 JSON + 行尾
 node test/unit.mjs            # 注册/命令/审计/导出面/lane
 node test/extreme.mjs         # 续写与词表
 node tools/test-all.mjs       # 全链 50 项

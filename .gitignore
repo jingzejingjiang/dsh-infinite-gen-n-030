@@ -29,3 +29,4 @@ bundle/prompts/*.md
 bundle/knowledge/*.md
 bundle/knowledge/*.json
 bundle/specialists/*.json
+dist/

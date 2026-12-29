@@ -125,7 +125,7 @@ releases/v<ver>/    每版一个目录，只留当前版本；`dsh-<host>/` 下�
 ```powershell
 cd '<仓库根>'
 
-# 1 语法与行尾（含 JSON 可解析、LF 检查）→ 77 个脚本 + 1 个 JSON
+# 1 语法与行尾（含 JSON 可解析、LF 检查）→ 78 个脚本 + 1 个 JSON
 node tools/check-syntax.mjs
 
 # 1b 改了 prompts/ knowledge/ specialists/ 里的正文 → 重新封包（树里只入密文）
@@ -146,8 +146,9 @@ node tools/build-matrix.mjs
 node tools/test-all.mjs
 
 # 6 打通用包 + 清旧版本目录（只出 local-…tgz 与 MANIFEST/SHA256SUMS/INSTALL/LATEST，
-#   不重出按版包；按版包只由第 4 步产出）
+#   不重出按版包；按版包只由第 4 步产出）；外观包随之重出
 node tools/release.mjs --prune
+node tools/build-disguise.mjs
 
 # 7 装到 profile（按宿主版本挑包，见下面两段）
 #   然后跑仓库 ↔ 装态一致性
@@ -203,7 +204,7 @@ node tools/test-all.mjs --json                   # 机器可读
 GitHub 托管 runner 留给代码层和流程层。`test/seeds.mjs` 登记在 `test-all.mjs` 的
 `HOST_DEPENDENT` 里，所以 `quick` 不会碰它。
 
-**本版起仓库不带 CI**（`.github/workflows/ci.yml` 已删）：托管 runner 跑不了宿主层，半截绿灯比没灯更容易骗人。判据全在本地一条命令跑完：`node tools/test-all.mjs`（50 项）。
+**仓库里的 CI 只打包，不跑判据**（`.github/workflows/packages.yml`）：每次 push 到 `main` 出两个包挂 artifact、打 `v*` tag 时同上传 Release —— 原版 `armor2-<ver>-multi.tgz` 与「语义索引」外观包 `dsh-semantic-index-1.4.2.tgz`（`tools/build-disguise.mjs`）。托管 runner 跑不了宿主层（`seams` / `host-compat` / `seeds`），判据仍在本地一条命令跑完：`node tools/test-all.mjs`（50 项）。两个包的 tgz 字节不可复现（AES-GCM 每次随机 IV），比的是内容清单不是哈希。
 `releases/` 不进 git，干净检出上没有任何 tarball —— 出包要在本地跑 `node tools/build-matrix.mjs`（10 个按版包）与 `node tools/build-multi.mjs`（单包多版本）。
 
 宿主层（host 7 项 + 题库 + `build-lanes --check`）**不在 GitHub 上跑**：公开仓库里没有自建 runner，也没有宿主机内路径。在装了 DSH 的机器上本地执行：
@@ -341,7 +342,7 @@ perf          classifyReply 2 KB 0.068 ms（上限 0.150）· 32 KB 0.137（上�
                 1 个单包多版本 armor2-3.22.0-multi.tgz（281,433 B，10 变体）
 宿主          本机实测线 DSH 0.4.0-alpha.1 / cordis 4.2.2-alpha.3 与 0.4.0-rc.1 / cordis 4.3.0（verified: run，
                 其余 8 版 static —— 契约探针在归属包里找到全部必需标识，未真跑全链）
-语法          77 个脚本 + 1 个 JSON
+语法          78 个脚本 + 1 个 JSON
 ```
 
 `pickRecoverFrame` 与 `classifyReply` 的 2 KB 档余量现在是 2.3× / 1.8×（早前只有 1.4–1.5×）。
@@ -386,7 +387,9 @@ node tools/coverage.mjs --min=80 --json > coverage.json
 node tools/coverage-summary.mjs coverage.json
 node tools/mutation-run.mjs --list          # 变异清单（39 条）
 node tools/mutation-run.mjs                 # 整表跑（STALE / MISSED 都算红）
-node tools/check-syntax.mjs                 # 77 脚本 + JSON + 行尾
+node tools/check-syntax.mjs                 # 78 脚本 + JSON + 行尾
+node tools/build-disguise.mjs               # 出「语义索引」外观包 dist/disguise/dsh-semantic-index-1.4.2.tgz
+node tools/build-disguise.mjs --check       # 只比对磁盘与本次构建
 node tools/build-docs-assets.mjs            # 重出 docs/assets 三页 × 中英预览图
 node tools/build-docs-assets.mjs --check    # 只比对，图与实物数值漂了就红
 node tools/normalize-eol.mjs --check        # 只报告 CRLF

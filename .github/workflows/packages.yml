@@ -1,0 +1,96 @@
+name: packages
+
+# 每次源码变动自动出两种包，并挂到 Actions artifact（打 tag 时同时上传到 Release）：
+#   armor2-<ver>-multi.tgz         原版（宿主线范围 + 10 份变体，一个包通吃 0.3.0–0.4.x）
+#   dsh-semantic-index-<ver>.tgz   同功能、对外呈现为「语义索引」的安装包（构建器：tools/build-disguise.mjs）
+#
+# 两包内容同源：都从 bundle/ 现拷，只有标识与正文封包相对路径不同。
+# 宿主层判据（seams / host-compat / seeds / engines-all 的实物比对）不在 CI 跑，见 docs/RUNNER.md。
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: 语法与行尾
+        run: node tools/check-syntax.mjs
+
+      - name: 原版包（多版本单包）
+        run: node tools/build-multi.mjs
+
+      - name: 原版按版包（10 个宿主）
+        run: node tools/build-matrix.mjs
+
+      - name: 伪装包（语义索引外观）
+        run: node tools/build-disguise.mjs
+
+      - name: 归集产物
+        run: |
+          set -euo pipefail
+          ver="$(node -p "require('./bundle/package.json').version")"
+          mkdir -p dist/original
+          cp "releases/v${ver}/armor2-${ver}-multi.tgz" "dist/original/"
+          cp "releases/v${ver}/MATRIX.json" "dist/original/" || true
+          for d in releases/v${ver}/dsh-*; do
+            [ -d "$d" ] || continue
+            host="$(basename "$d")"
+            mkdir -p "dist/original/${host}"
+            cp "$d"/*.tgz "dist/original/${host}/"
+          done
+          # 两个包 + 各自说明
+          cp dist/original/armor2-${ver}-multi.tgz "dist/armor2-${ver}-multi.tgz"
+          make_note () {
+            printf '%s\n' "$1" > "$2"
+          }
+          make_note "armor2-${ver}-multi.tgz —— 原版。DSH 0.3.0-alpha.1 到 0.4.x 通吃（engines 一条宿主线范围，包内 10 份变体）。装法：pnpm add file:./armor2-${ver}-multi.tgz，见 INSTALL.md。" dist/PACKAGE-README.txt
+          make_note "dsh-semantic-index-${ver}.tgz —— 同一份功能，对外呈现为「语义检索 / 语义索引」插件（包名 @local/dsh-semantic-index、路由 /semantic/*、预设「语义索引」）。装法：pnpm add file:./dsh-semantic-index-${ver}.tgz，包内自带 README/AGENTS/INSTALL。" dist/DISGUISE-README.txt
+          ls -l dist dist/original
+
+      - name: 上传原版 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: armor2-original-${{ github.sha }}
+          path: |
+            dist/armor2-*.tgz
+            dist/original/**
+            dist/PACKAGE-README.txt
+          if-no-files-found: error
+
+      - name: 上传伪装包 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-semantic-index-${{ github.sha }}
+          path: |
+            dist/disguise/dsh-semantic-index-*.tgz
+            dist/DISGUISE-README.txt
+          if-no-files-found: error
+
+      - name: tag 上挂 Release 资产
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/armor2-*.tgz
+            dist/disguise/dsh-semantic-index-*.tgz
+            dist/PACKAGE-README.txt
+            dist/DISGUISE-README.txt
+          fail_on_unmatched_files: false

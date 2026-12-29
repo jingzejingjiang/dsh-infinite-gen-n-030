@@ -540,7 +540,7 @@ node tools/mutation-run.mjs        # mutation test: 39-row table; stale anchor a
 Four cheapest gates (exact last lines; all four are checked on this tree):
 
 ```text
-node tools/check-syntax.mjs  → SYNTAX-OK（77 个脚本语法正确，1 个 JSON 可解析，行尾全 LF）
+node tools/check-syntax.mjs  → SYNTAX-OK（78 个脚本语法正确，1 个 JSON 可解析，行尾全 LF）
 node test/docs.mjs           → DOCS-OK（文档里的哈希与版本全部等于磁盘实物）
 node test/docs-refs.mjs      → DOCS-REFS-OK（README 的路径/工具/路由/文件名与实物一致）
 node test/manifest.mjs       → MANIFEST-OK（四份清单与磁盘实物一致）
