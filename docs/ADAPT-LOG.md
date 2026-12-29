@@ -18,7 +18,7 @@
 | ⑤ 交付包 | `releases/v<ver>/`（`local-…tgz` + `armor2-…-multi.tgz` + `MATRIX.json`） | 任何一次源码或清单改动都要重出，`installed-parity` 拿装态逐字节比 |
 | ⑥ 文档计数 | `README.md` / `README.en.md` / `AGENTS.md` / `INSTALL.md` / `docs/USAGE.md` | 版本数、变体数、tar 项数、包体积、共用文件数变了就同步，`test/docs-counts.mjs` 判 |
 
-**3.23.0 起退役的那一项**：`releases/v<ver>/dsh-<host>/` 按版锁版包。理由写在 `tools/build-matrix.mjs` 头注释里 —— 钉死 `engines.dsh` 只换来「升宿主必须先重装」，契约面在 0.3.0-alpha.1 到 0.4.1-alpha.1 之间实测同构，钉死没有换来任何保护。现在交付只有两条包：范围通用包 + 多版本单包。
+**3.24.0 起退役的那一项**：`releases/v<ver>/dsh-<host>/` 按版锁版包。理由写在 `tools/build-matrix.mjs` 头注释里 —— 钉死 `engines.dsh` 只换来「升宿主必须先重装」，契约面在 0.3.0-alpha.1 到 0.4.1-alpha.1 之间实测同构，钉死没有换来任何保护。现在交付只有两条包：范围通用包 + 多版本单包。
 
 ---
 
@@ -43,14 +43,14 @@
 
 ---
 
-## 3 3.23.0 本轮的结构性改动（不是某个宿主带来的）
+## 3 3.24.0 本轮的结构性改动（不是某个宿主带来的）
 
 | 项 | 改了什么 | 为什么 |
 |---|---|---|
 | 退役按版锁版包 | 删 `releases/v<ver>/dsh-<host>/` 12 个目录与 `_build/` 舞台；`tools/build-matrix.mjs` 从「每版出一个 tarball」改成「只写 `MATRIX.json`」；`test/matrix-build.mjs` 重写成 14 条矩阵判据，并新增一条「按版锁版包已退役（`releases` 下无 `dsh-*` 目录、无按版 tarball）」 | 钉死 `engines.dsh` 换不到保护，只换来升宿主必重装 |
 | `MATRIX.json` 换结构 | 旧：`packages[{host, bytes, tgz, files, sha}]`；新：`{plugin, version, sharedRoot, $note, engines, tested, fileCount, sources{rel:sha}, hosts[{host,cordis,line,verified,patch}]}` | 不再有 per-host tarball，`bytes/tgz` 无对象；`sources` 逐文件 sha 让「共用源」可判 |
 | `test/docs-counts.mjs` 跟着改 | 2b 共用文件数改用 `matrix.fileCount`（保留旧 `packages[].files` 兜底）；3 体积的按版包区间判定改成「已退役」文案；4 tar 项数只认 multi 包 | 判据不能还在数已经不存在的包 |
-| 文档措辞 | `README.md`(11 行) / `README.en.md`(3 行 + 宿主表 12 行删「包」列) / `AGENTS.md`(16 行) / `INSTALL.md`(4 行) / `docs/USAGE.md`(1 行) | 写明「每版锁版包自 3.23.0 起退役」，交付只剩通用包 + multi |
+| 文档措辞 | `README.md`(11 行) / `README.en.md`(3 行 + 宿主表 12 行删「包」列) / `AGENTS.md`(16 行) / `INSTALL.md`(4 行) / `docs/USAGE.md`(1 行) | 写明「每版锁版包自 3.24.0 起退役」，交付只剩通用包 + multi |
 | 本文件 | 新建 | 用户要求：每次更新动了哪些地方、哪些地方做的适配都要有记录 |
 
 ---
@@ -76,7 +76,7 @@ node tools/build-matrix.mjs
 
 # 5 装态换成新通用包（不要用安装器，安装器会装 multi）
 $prof = "C:\DDDD\app\DSH-data\dsh-home\profiles\desktop"
-Copy-Item "releases\v3.23.0\local-dsh-infinite-gen-n-3.23.0.tgz" "$prof\.armor2-package.tgz" -Force
+Copy-Item "releases\v3.24.0\local-dsh-infinite-gen-n-3.24.0.tgz" "$prof\.armor2-package.tgz" -Force
 Push-Location $prof
 Remove-Item -Recurse -Force "node_modules\@local\dsh-infinite-gen-n" -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path "node_modules\@local\dsh-infinite-gen-n" | Out-Null

@@ -77,7 +77,7 @@ function pkgNorm(buf) {
   try {
     const j = JSON.parse(buf.toString("utf8"));
     if (j.dsh && j.dsh.bundle && typeof j.dsh.bundle.patch === "string") j.dsh.bundle.patch = "<patch>";
-    // v3.23.0 起「每版宿主一个包」：engines.dsh 与 compat.tested 按设计各包不同，
+    // v3.24.0 起「每版宿主一个包」：engines.dsh 与 compat.tested 按设计各包不同，
     // 比 sha 时整段摘掉 —— 但「钉得对不对」不能靠摘字段糊过去，
     // 下面 pinCheck() 单独判：必须恰好一个精确版本、无范围写法、且与 tarball 一致。
     if (j.engines) delete j.engines.dsh;

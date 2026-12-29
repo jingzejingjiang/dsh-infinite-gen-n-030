@@ -2,13 +2,13 @@
 
 **English** · [中文](./README.md) ｜ **Replaces the entire DeepSeek Harness (DSH) system prompt with the armor prompt.**
 
-![version](https://img.shields.io/badge/version-3.23.0-2f6feb) ![hosts](https://img.shields.io/badge/hosts-DSH%200.3.0--0.4.1%20%C3%97%2012-2e9e5b) ![packages](https://img.shields.io/badge/packages-range%20%2B%20multi-8a8f98) ![patch](https://img.shields.io/badge/host%20patch-none-2e9e5b) ![tests](https://img.shields.io/badge/tests-53%20criteria%20%C2%B7%2039%20mutations-2e9e5b) ![license](https://img.shields.io/badge/license-MIT-b8860b)
+![version](https://img.shields.io/badge/version-3.24.0-2f6feb) ![hosts](https://img.shields.io/badge/hosts-DSH%200.3.0--0.4.1%20%C3%97%2012-2e9e5b) ![packages](https://img.shields.io/badge/packages-range%20%2B%20multi-8a8f98) ![patch](https://img.shields.io/badge/host%20patch-none-2e9e5b) ![tests](https://img.shields.io/badge/tests-53%20criteria%20%C2%B7%2039%20mutations-2e9e5b) ![license](https://img.shields.io/badge/license-MIT-b8860b)
 
 Zero host patches: no host file is written, no `app.asar` is repacked, the official install directory is untouched.
 The whole replacement rides on the native `complete` system-prompt section, plus input normalization,
 stance injection, output continuation, tiers, audit logging and a read-only self-check suite.
 
-Current version **3.23.0** (revision `20261229-genn2-088-preset-scope`): **one host-line range covers 12 hosts** (0.3.0-alpha.1 – 0.4.1-alpha.1), so minor host upgrades need no reinstall; per-host pinned packages were retired in 3.23.0.
+Current version **3.24.0** (revision `20261230-genn2-089-unified-package`): **one host-line range covers 12 hosts** (0.3.0-alpha.1 – 0.4.1-alpha.1), so minor host upgrades need no reinstall; per-host pinned packages were retired in 3.24.0.
 
 ## What this is, and how it differs
 
@@ -135,17 +135,17 @@ After a host change run `node tools/host-probe.mjs --only=<version>`, then `node
 | Piece | Location |
 | --- | --- |
 | Plugin bundle | `bundle/` (host half + client half; `cordis.patch.yml` registers the preset and the resident instance) |
-| Host matrix | `releases/v3.23.0/MATRIX.json` — 12 hosts, cordis range, probe verdict, shared-source hashes (per-host lock packages retired in 3.23.0) |
+| Host matrix | `releases/v3.24.0/MATRIX.json` — 12 hosts, cordis range, probe verdict, shared-source hashes (per-host lock packages retired in 3.24.0) |
 | Installer | `install/install-armor2.mjs` (file-level install into the profile, with read-back verification) |
 | Full manual | [docs/USAGE.md](./docs/USAGE.md) |
-| Single multi-version package | `releases/v3.23.0/armor2-3.23.0-multi.tgz` (`node tools/build-multi.mjs`) |
+| Single multi-version package | `releases/v3.24.0/armor2-3.24.0-multi.tgz` (`node tools/build-multi.mjs`) |
 | Per-version changes | [CHANGELOG.md](./CHANGELOG.md) |
 | Adaptation ledger (what changed per host release, why, how verified) | [docs/ADAPT-LOG.md](./docs/ADAPT-LOG.md) |
 | Release ledger (tags / commits / assets) | [docs/RELEASES.md](./docs/RELEASES.md) |
 
 ### One package, several host versions
 
-`node tools/build-multi.mjs` → `releases/v3.23.0/armor2-3.23.0-multi.tgz` (327,829 B): one tarball, 43 shared files plus `variants/index.json` and `variants/<host>.json` × 12. Each variant carries only `engines.dsh` and `dsh.compat.tested` — no second copy of the code.
+`node tools/build-multi.mjs` → `releases/v3.24.0/armor2-3.24.0-multi.tgz` (327,843 B): one tarball, 43 shared files plus `variants/index.json` and `variants/<host>.json` × 12. Each variant carries only `engines.dsh` and `dsh.compat.tested` — no second copy of the code.
 
 The installer reads `--host` / `DSH_HOST_VERSION`: on a hit it merges that variant (the installed `engines.dsh` becomes a single version, `compat.tested` exactly one entry); otherwise it keeps the declaration covering all 12 hosts (the installer builds `variants/` from `matrix/hosts.json`, so the package's `engines.dsh` lists every host and installs anywhere); it keeps the source declaration and prints how to pin. Runtime detection was always there — the `!!js` probes in `cordis.patch.yml` pick their branch from `profileContext.runtimeVersion`, independent of install time. The twelve per-host packages stay, for cases that must pin engines.
 
@@ -253,7 +253,7 @@ This is the only route that uses `tar` — the installer does not need it (it ru
 
 ```powershell
 $prof = "<DSH_HOME>\profiles\desktop"
-Copy-Item "releases\v3.23.0\armor2-3.23.0-multi.tgz" "$prof\.armor2-package.tgz" -Force
+Copy-Item "releases\v3.24.0\armor2-3.24.0-multi.tgz" "$prof\.armor2-package.tgz" -Force
 Push-Location $prof
 tar -xzf ".armor2-package.tgz" -C "node_modules/@local/dsh-infinite-gen-n" --strip-components=1
 Pop-Location
@@ -568,7 +568,7 @@ DSH install), and a half-green run is worse than none. Every judgement runs loca
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | DSH won't start, `SyntaxError: Unexpected token '\uFEFF'` | the profile `package.json` starts with `EF BB BF` | `node tools/check-bom.mjs --fix`; from then on write profile JSON through Node `fs.writeFileSync` or `[IO.File]::WriteAllText(..., UTF8Encoding($false))` — **not** PowerShell 5.1 `Set-Content -Encoding UTF8` |
-| installer reports `incompatible-version` | the package pins a different host version | use `releases/v3.23.0/dsh-<your version>/`; if that host is not listed in `matrix/hosts.json`, it is not supported |
+| installer reports `incompatible-version` | the package pins a different host version | use `releases/v3.24.0/dsh-<your version>/`; if that host is not listed in `matrix/hosts.json`, it is not supported |
 | `/armor2/verify` reports `armor-section` ✗ | `sectionCount=2` (two complete sections active, assembling will fail) | the plugin is in `dsh.profile.bundles` twice — remove the duplicate, restart |
 | `memory-vs-disk` ✗ | running module version ≠ the version on disk | the new package was installed but the host was not restarted; after restarting, match the `boot` audit line against the pid |
 | `normalize-listener` ✗ | the listener was never registered (the service arrived late / registration failed). The route-level check is called `normalize-listener`, the same row inside the `armor_verify` tool is called `normalize` — one judgement, two names | reload; if it stays red check the `preset-service` row for the error |
@@ -652,10 +652,10 @@ test/                   # 42 judgement files (one judgement per file, see §12);
   wiring-home/          #   the temporary DSH_HOME fixture for purge-wiring.mjs, rebuilt on every run (gitignored);
                         #   it contains logs/armor2/audit-YYYYMMDD.jsonl — not an uncommitted artifact
 install/                # install-armor2.mjs + .cmd wrapper
-releases/v3.23.0/       # MATRIX.json + local-…tgz (~327,126 B) + armor2-…-multi.tgz (327,829 B, 56 entries)
-                        #   plus the generic local-dsh-infinite-gen-n-3.23.0.tgz (~327,126 B, declared as three || versions)
+releases/v3.24.0/       # MATRIX.json + local-…tgz (~327,143 B) + armor2-…-multi.tgz (327,843 B, 56 entries)
+                        #   plus the generic local-dsh-infinite-gen-n-3.24.0.tgz (~327,143 B, declared as three || versions)
                         #   and MATRIX.json / MANIFEST.json / SHA256SUMS.txt / INSTALL.md
-releases/LATEST         # a single line, v3.23.0 — the version directory currently in effect
+releases/LATEST         # a single line, v3.24.0 — the version directory currently in effect
 docs/                   # USAGE.md · DETAIL.md · SYNC-FORKS.md · RUNNER.md · DSH-FEEDBACK-BACKLOG.md
                         # · UPSTREAM-AUDIT-*.md · assets/ (preview SVGs) · archive/ (3 finished one-off audits)
 licenses/               # verbatim archive of the upstream non-commercial terms
@@ -663,8 +663,8 @@ licenses/               # verbatim archive of the upstream non-commercial terms
 ```
 
 Release artifacts in one place: `MANIFEST.json` and `SHA256SUMS.txt` cover the **generic** package
-`releases/v3.23.0/local-dsh-infinite-gen-n-3.23.0.tgz`; the ten per-host archives are accounted for by
-`releases/v3.23.0/MATRIX.json`, which `node tools/build-matrix.mjs` writes and which must never be hand-edited.
+`releases/v3.24.0/local-dsh-infinite-gen-n-3.24.0.tgz`; the ten per-host archives are accounted for by
+`releases/v3.24.0/MATRIX.json`, which `node tools/build-matrix.mjs` writes and which must never be hand-edited.
 
 Two copies of the detail page exist — `docs/DETAIL.md` and `bundle/docs/DETAIL.md` — and they must stay
 **byte-identical**: the packaged copy is what the host renders, the repo copy is what reviewers read. Change both in the

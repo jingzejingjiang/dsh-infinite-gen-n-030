@@ -1,6 +1,6 @@
 # 无限N代 — 插件详情与技术细节
 
-版本 `3.23.0`（`REVISION 20261229-genn2-088-preset-scope`）· 宿主线 10 版 ·
+版本 `3.24.0`（`REVISION 20261230-genn2-089-unified-package`）· 宿主线 12 版 ·
 许可 MIT · 仓库 `https://github.com/jingzejingjiang/dsh-infinite-gen-n-030`
 
 本页是「这插件到底往宿主里挂了什么」的逐条账。功能范围看 `README.md`，装与用看
@@ -165,8 +165,8 @@ Console 里 `fetch` 同源可用）。POST body 上限 **8192 B**，超了直接
 
 | # | name | 判据 | 期望 detail |
 |---|---|---|---|
-| 1 | `package-version` | 语义化版本 | `3.23.0` |
-| 2 | `revision` | 非空 | `20261229-genn2-088-preset-scope` |
+| 1 | `package-version` | 语义化版本 | `3.24.0` |
+| 2 | `revision` | 非空 | `20261230-genn2-089-unified-package` |
 | 3 | `build-id` | `xxxxxxxx-xxxxxxxx-xxxxxxxx-xxxxxxxx` | 四文件 sha8 |
 | 4 | `prompt-sha` | 64 位 hex | 前 16 位 |
 | 5 | `prompt-bytes` | `>1000` | `39536 bytes`（N2） |
@@ -207,7 +207,7 @@ Console 里 `fetch` 同源可用）。POST body 上限 **8192 B**，超了直接
 `/armor status` 七行（顺序固定）：
 
 ```
-无限N代 3.23.0 · 20261229-genn2-088-preset-scope
+无限N代 3.24.0 · 20261230-genn2-089-unified-package
 档位 extreme — 全开：归一化 + 续写 3 次（体例轮换）+ 审批自动放行
 作用范围 global（来源 file）· 生效 section 1
 输入归一化 已改写 0 次 · 输出续写 0 次（上限 3）

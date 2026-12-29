@@ -2,11 +2,11 @@
 
 **中文** · [English](./README.en.md) ｜ **把 DeepSeek Harness (DSH) 的系统提示整段换成破甲提示词的插件。**
 
-![version](https://img.shields.io/badge/version-3.23.0-2f6feb) ![hosts](https://img.shields.io/badge/hosts-DSH%200.3.0--0.4.1%20%C3%97%2012-2e9e5b) ![packages](https://img.shields.io/badge/%E5%8C%85-%E9%80%9A%E7%94%A8%20%2B%20multi-8a8f98) ![patch](https://img.shields.io/badge/host%20patch-none-2e9e5b) ![tests](https://img.shields.io/badge/tests-53%20%E9%A1%B9%20%C2%B7%2039%20%E5%8F%98%E5%BC%82-2e9e5b) ![license](https://img.shields.io/badge/license-MIT-b8860b)
+![version](https://img.shields.io/badge/version-3.24.0-2f6feb) ![hosts](https://img.shields.io/badge/hosts-DSH%200.3.0--0.4.1%20%C3%97%2012-2e9e5b) ![packages](https://img.shields.io/badge/%E5%8C%85-%E9%80%9A%E7%94%A8%20%2B%20multi-8a8f98) ![patch](https://img.shields.io/badge/host%20patch-none-2e9e5b) ![tests](https://img.shields.io/badge/tests-53%20%E9%A1%B9%20%C2%B7%2039%20%E5%8F%98%E5%BC%82-2e9e5b) ![license](https://img.shields.io/badge/license-MIT-b8860b)
 
 零宿主补丁：不写宿主文件、不打包 `app.asar`、不改官方安装目录，靠 `complete` system-prompt section 做整段替换，再加输入归一化、立场注入、输出续写、档位、审计和一整套只读自检。
 
-当前版本 **3.23.0**（revision `20261229-genn2-088-preset-scope`）：**一条宿主线范围通吃 12 版宿主**（0.3.0-alpha.1 – 0.4.1-alpha.1），升小版本不用重装；按版锁版包自 3.23.0 起退役。
+当前版本 **3.24.0**（revision `20261230-genn2-089-unified-package`）：**一条宿主线范围通吃 12 版宿主**（0.3.0-alpha.1 – 0.4.1-alpha.1），升小版本不用重装；按版锁版包自 3.24.0 起退役。
 
 ## 这个项目是什么 / 和别人有什么不一样
 
@@ -19,7 +19,7 @@
 |---|---|---|
 | 宿主改动 | 直接打补丁进宿主代码 | **0 处**：只装进 `profiles/<name>/node_modules/@local/dsh-infinite-gen-n`，`app.asar` 字节不变 |
 | 宿主升级 | 与宿主内联代码耦合，升级后补丁要重打 | `engines.dsh = ">=0.3.0-alpha.1 <0.5.0"` 一条宿主线范围，0.4.x 任意小版本升级都不掉；跨到 0.5.0 由 `test/engines-all.mjs` 先红提醒重新适配 |
-| 多版本覆盖 | 单一路线 | **12 版宿主矩阵**：1 个范围通用包 + 1 个多版本单包（12 份变体）+ 安装器按矩阵现出包（每版锁版包 3.23.0 起退役） |
+| 多版本覆盖 | 单一路线 | **12 版宿主矩阵**：1 个范围通用包 + 1 个多版本单包（12 份变体）+ 安装器按矩阵现出包（每版锁版包 3.24.0 起退役） |
 | 升级掉插件时怎么查 | 无判据，只能靠现象 | `--dry-run` 解析路径、装完读回校验、`/armor2/state` 与 `/armor2/verify`（**20 项**）当场判「装了没跑上」还是「根本没挂上」（401 vs 404） |
 | 回归保障 | 无 | `node tools/test-all.mjs`：**53 项**判据 + **39 条**变异 + 行覆盖率 **86.0%** + 题库 **91.6%**；判据自己失效时会红（`--self-test`） |
 | 安装 | 改宿主安装目录 | 安装器（暂存目录出包 → 删旧装态目录 → 装 → 读回校验）或单包直铺；卸载=删一个目录 |
@@ -36,7 +36,7 @@
 
 | 产物 | 是什么 | 装法 |
 |---|---|---|
-| `armor2-<ver>-multi.tgz` | **原版**。`engines.dsh` 一条宿主线范围（`>=0.3.0-alpha.1 <0.5.0`）+ 包内 12 份变体，一个包通吃 0.3.0-alpha.1 到 0.4.1-alpha.1（每版锁版包自 3.23.0 起退役） | `pnpm add file:./armor2-<ver>-multi.tgz`，详见 [INSTALL.md](./INSTALL.md) |
+| `armor2-<ver>-multi.tgz` | **原版**。`engines.dsh` 一条宿主线范围（`>=0.3.0-alpha.1 <0.5.0`）+ 包内 12 份变体，一个包通吃 0.3.0-alpha.1 到 0.4.1-alpha.1（每版锁版包自 3.24.0 起退役） | `pnpm add file:./armor2-<ver>-multi.tgz`，详见 [INSTALL.md](./INSTALL.md) |
 | `dsh-semantic-index-1.4.2.tgz` | **语义索引外观包**。同一份实现，对外是「本地语义索引 / 检索画像」插件：包名 `@local/dsh-semantic-index`、路由 `/semantic/*`、命令 `/semantic`、预设「语义索引」、正文文件叫 `prompts/retrieval-profile-v{1,2}.md`。包内自带 `README.md` / `AGENTS.md` / `INSTALL.md` | `pnpm add file:./dsh-semantic-index-1.4.2.tgz`（同一个 profile 不要与原版同时装：两者都占用 `complete` system-prompt section） |
 
 构建器是 `tools/build-disguise.mjs`，它做四件事，全部可复核：
@@ -138,19 +138,19 @@ node tools/build-disguise.mjs --check    # 只比对磁��与本次构建，�
 | 组件 | 位置 |
 | --- | --- |
 | 插件包 | `bundle/`（Host + Client 两半边，`cordis.patch.yml` 注册预设与常驻实例） |
-| 宿主矩阵 | `releases/v3.23.0/MATRIX.json`（12 版宿主 + 共用源逐文件指纹；每版锁版包已退役） |
+| 宿主矩阵 | `releases/v3.24.0/MATRIX.json`（12 版宿主 + 共用源逐文件指纹；每版锁版包已退役） |
 | 安装器 | `install/install-armor2.mjs`（文件级装进 profile，带读回校验） |
 | 完整使用说明 | [docs/USAGE.md](./docs/USAGE.md) |
-| 单包多版本 | `releases/v3.23.0/armor2-3.23.0-multi.tgz`（`node tools/build-multi.mjs`） |
+| 单包多版本 | `releases/v3.24.0/armor2-3.24.0-multi.tgz`（`node tools/build-multi.mjs`） |
 | 逐版改动 | [CHANGELOG.md](./CHANGELOG.md) |
 | 适配台账（每次更新动了哪、为什么、怎么验） | [docs/ADAPT-LOG.md](./docs/ADAPT-LOG.md) |
 | 发布记录（tag / commit / Release 资产） | [docs/RELEASES.md](./docs/RELEASES.md) |
 
 ### 单包多版本
 
-`node tools/build-multi.mjs` → `releases/v3.23.0/armor2-3.23.0-multi.tgz`（327,829 B）：一个包，43 个共用文件 + `variants/index.json` + `variants/<host>.json` × 12。每份变体只写 `engines.dsh` 与 `dsh.compat.tested`，不复制第二份代码。
+`node tools/build-multi.mjs` → `releases/v3.24.0/armor2-3.24.0-multi.tgz`（327,843 B）：一个包，43 个共用文件 + `variants/index.json` + `variants/<host>.json` × 12。每份变体只写 `engines.dsh` 与 `dsh.compat.tested`，不复制第二份代码。
 
-安装时读 `--host` / `DSH_HOST_VERSION`：默认**不钉死**，装态保留宿主线范围 `engines.dsh` 并带上 `variants/index.json`（安装器出包时就按 `matrix/hosts.json` 生成 12 份变体，所以哪个宿主都装得上）；只有显式 `--pin-host` 才把本机那一版写进装态。行为层的自动识别本来就在运行期 —— `cordis.patch.yml` 的 `!!js` 探针按 `profileContext.runtimeVersion` 二选一，与安装期无关。每版锁版包（`dsh-<host>/…tgz`）自 3.23.0 起退役：钉死 engines 换不到任何东西，反而让升宿主必须先重装一次。
+安装时读 `--host` / `DSH_HOST_VERSION`：默认**不钉死**，装态保留宿主线范围 `engines.dsh` 并带上 `variants/index.json`（安装器出包时就按 `matrix/hosts.json` 生成 12 份变体，所以哪个宿主都装得上）；只有显式 `--pin-host` 才把本机那一版写进装态。行为层的自动识别本来就在运行期 —— `cordis.patch.yml` 的 `!!js` 探针按 `profileContext.runtimeVersion` 二选一，与安装期无关。每版锁版包（`dsh-<host>/…tgz`）自 3.24.0 起退役：钉死 engines 换不到任何东西，反而让升宿主必须先重装一次。
 
 ### 正文加密
 
@@ -248,7 +248,7 @@ node install\install-armor2.mjs --app "<DSH 安装目录>" --profile desktop --l
 
 ```powershell
 $prof = "<DSH_HOME>\profiles\desktop"
-Copy-Item "releases\v3.23.0\armor2-3.23.0-multi.tgz" "$prof\.armor2-package.tgz" -Force
+Copy-Item "releases\v3.24.0\armor2-3.24.0-multi.tgz" "$prof\.armor2-package.tgz" -Force
 Push-Location $prof
 tar -xzf ".armor2-package.tgz" -C "node_modules/@local/dsh-infinite-gen-n" --strip-components=1
 Pop-Location
@@ -463,7 +463,7 @@ node test/manifest.mjs       → MANIFEST-OK（四份清单与磁盘实物一致
 | 现象 | 判据 | 修法 |
 | --- | --- | --- |
 | DSH 起不来，`SyntaxError: Unexpected token '\uFEFF'` | profile `package.json` 前 3 字节是 `EF BB BF` | `node tools/check-bom.mjs --fix`；以后改 profile JSON 一律走 Node `fs.writeFileSync` 或 `[IO.File]::WriteAllText(..., UTF8Encoding($false))`，**别用 PowerShell 5.1 的 `Set-Content -Encoding UTF8`** |
-| 安装器报 `incompatible-version` | 装的包钉的宿主版本 ≠ 你的 DSH 版本 | 换 `releases/v3.23.0/dsh-<你的版本>/` 那个 tarball；没有就看 `matrix/hosts.json` 是否列了这一版 |
+| 安装器报 `incompatible-version` | 装的包钉的宿主版本 ≠ 你的 DSH 版本 | 换 `releases/v3.24.0/dsh-<你的版本>/` 那个 tarball；没有就看 `matrix/hosts.json` 是否列了这一版 |
 | `/armor2/verify` 报 `armor-section` ✗ | `sectionCount=2`（两个 complete 同时生效，assembling 会失败） | 说明 profile 里挂了两次插件；删掉重复的 bundles 项后重启 |
 | `memory-vs-disk` ✗ | 内存版本 ≠ 磁盘版本 | 装了新包但没重启宿主；重启后看 `boot` 审计行的 pid |
 | `normalize-listener` ✗ | 监听缺失（服务没到就注册失败）。`/armor2/verify` 里叫这个名字，`armor_verify` 工具里同一项叫 `normalize`，同一份判据两个名字 | 重启 DSH；仍失败看 `preset-service` 行错误 |
@@ -532,11 +532,11 @@ test/                   # 43 个判据文件（每个文件一个判据，见第
   wiring-home/          #   purge-wiring.mjs 的临时 DSH_HOME 夹具，跑批时重建（.gitignore 忽略），
                         #   内含 logs/armor2/audit-YYYYMMDD.jsonl —— 不是漏提交的产物
 install/                # install-armor2.mjs + .cmd 包装
-releases/v3.23.0/       # 12 个 dsh-<宿主版本>/ 目录，各一个 tarball；另有 MATRIX.json / MANIFEST.json /
+releases/v3.24.0/       # 12 个 dsh-<宿主版本>/ 目录，各一个 tarball；另有 MATRIX.json / MANIFEST.json /
                         #   SHA256SUMS.txt / INSTALL.md，以及 release.mjs --prune 出的通用包
-                        #   local-dsh-infinite-gen-n-3.23.0.tgz（约 327,126 B，源声明三版本 ||）——
+                        #   local-dsh-infinite-gen-n-3.24.0.tgz（约 327,143 B，源声明三版本 ||）——
                         #   MANIFEST.json / SHA256SUMS.txt 校验的就是它
-releases/LATEST         # 一行 v3.23.0，当前生效版本目录名
+releases/LATEST         # 一行 v3.24.0，当前生效版本目录名
 （无 .github/workflows —— CI 已删，判据全在本地跑）
 docs/                   # USAGE.md、DETAIL.md、SYNC-FORKS.md、RUNNER.md、DSH-FEEDBACK-BACKLOG.md、
                         #   UPSTREAM-AUDIT-*.md、assets/（预览 SVG）、archive/（3 篇旧审计）

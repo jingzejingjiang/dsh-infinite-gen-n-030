@@ -11,7 +11,7 @@
 
 ## 1. 这是什么
 
-DSH 插件 `@local/dsh-infinite-gen-n`，当前 **3.23.0**，`REVISION 20261229-genn2-088-preset-scope`。
+DSH 插件 `@local/dsh-infinite-gen-n`，当前 **3.24.0**，`REVISION 20261230-genn2-089-unified-package`。
 仓库：`https://github.com/jingzejingjiang/dsh-infinite-gen-n-030`，许可 MIT。
 
 第三方从零安装看根目录 [`INSTALL.md`](INSTALL.md)（路径 A 从仓库装 / 路径 B 只有 tarball / 验收 / 失败点表）；本文件只管「改完不炸」。
@@ -49,7 +49,7 @@ releases/v<ver>/    MATRIX.json（宿主矩阵 + 共用源指纹）与两条包�
 
 ## 2. 版本策略（硬约定，别商量）
 
-1. **宿主线范围 + 宿主矩阵（每版锁版包 3.23.0 起退役）。** `matrix/hosts.json` 声明 12 版宿主：
+1. **宿主线范围 + 宿主矩阵（每版锁版包 3.24.0 起退役）。** `matrix/hosts.json` 声明 12 版宿主：
 
    | 宿主 | cordis | 线 | 探针 |
    |---|---|---|---|
@@ -80,17 +80,18 @@ releases/v<ver>/    MATRIX.json（宿主矩阵 + 共用源指纹）与两条包�
    **仍然禁止** `*` / `^` / `~` / 开区间 / 空范围：`test/engines-all.mjs` 的 `parseEngines`
    守着这条纪律：允许「>=x <y」有界范围或 ≤3 条精确串；禁 `*` / `^` / `~` / 单边开区间。
 
-2. **tag 双轨：插件版本 + 官方最新宿主版本**。同一个 commit 上挂两条 annotated tag：
-   `v<插件版本>`（如 `v3.23.0`，装包的人按它挑）与 `v<官方最新宿主版本>`（如 `v0.4.1-alpha.1`，
-   我们发的「最新版」永远对齐官方最新宿主）。旧 tag 保留可查，不删；tag 只向前移，用 `git tag -f` 推进：
+2. **tag 单轨：只打插件版本号**（`v<插件版本>`，如 `v3.24.0`）。版本号自成序列，不追官方宿主版本号；
+   官方发到哪一版宿主只影响 `matrix/hosts.json` 与 `compat.tested`，不影响我们的版本号。旧 tag 保留可查，不删：
 
    ```powershell
-   git -c tag.gpgSign=false tag -f -a v3.23.0        -m "3.23.0 · 通用包 + multi 包"
-   git -c tag.gpgSign=false tag -f -a v0.4.1-alpha.1 -m "对齐 DSH 0.4.1-alpha.1"
-   git push --force <once-url> refs/tags/v3.23.0 refs/tags/v0.4.1-alpha.1
+   git -c tag.gpgSign=false tag -f -a v3.24.0 -m "3.24.0 · 通用包 + multi 包 · 12 版宿主矩阵"
+   git push <once-url> refs/tags/v3.24.0
    ```
 
-   记在 [`docs/RELEASES.md`](docs/RELEASES.md)：哪条 commit、哪两条 tag、Release 挂了哪些资产。
+   历史：3.23.0 期间短暂试过「插件版本 + 官方宿主版本」双 tag（打过一个 `v0.4.1-alpha.1`），
+   3.24.0 起取消并删除远端那条 —— 双 tag 会让「装哪一版」与「对得上哪版宿主」混成一件事，收益为零。
+
+   记在 [`docs/RELEASES.md`](docs/RELEASES.md)：哪条 commit、哪条 tag、Release 挂了哪些资产。
 
 3. **升版本要同步 11 处**。注意 `test/docs.mjs` 只校验 `CREDITS.md` / `USAGE` / `README.md`
    三处，**另外 4 处漂了不会红**（表里标「无判据」），只能靠人记：
@@ -156,7 +157,7 @@ node tools/build-matrix.mjs
 node tools/test-all.mjs
 
 # 6 打通用包 + 清旧版本目录（只出 local-…tgz 与 MANIFEST/SHA256SUMS/INSTALL/LATEST，
-#   外观包随之重出；3.23.0 起没有按版包要出
+#   外观包随之重出；3.24.0 起没有按版包要出
 node tools/release.mjs --prune
 node tools/build-disguise.mjs
 
@@ -174,7 +175,7 @@ Windows 上 `tar` 不认 `C:\` 开头的路径（会当远程主机），必须 
 
 ```powershell
 $prof = '<profile>'
-Copy-Item "releases\v3.23.0\armor2-3.23.0-multi.tgz" `
+Copy-Item "releases\v3.24.0\armor2-3.24.0-multi.tgz" `
           "$prof\.armor2-package.tgz" -Force
 Push-Location $prof
 tar -xzf ".armor2-package.tgz" -C "node_modules/@local/dsh-infinite-gen-n" --strip-components=1
@@ -299,7 +300,7 @@ chem ← drugs/weapons，game ← game），全部 `weight: 1`——低于手写
 
 | 症状 | 原因 | 修法 |
 |---|---|---|
-| 插件市场填 Git 仓库地址，报「这个包没有声明组合包，不能作为插件管理」 | 宿主只认**包根** `package.json` 里的 `dsh.bundle`（`dsh-plugin-manager`：`if (manifest.dsh?.bundle === void 0) fail("not-bundle", …)`）。仓库根以前没有 manifest，pnpm 装 git 依赖会塞 `{"_pnpmPlaceholder":…}` 并把版本记成 `0.0.0`，宿主随即判 `not-bundle` | 根 manifest 已在（3.23.0 补）：`dsh.bundle.patch` 指 `./bundle/cordis.patch.yml`，`files = ["bundle","docs/DETAIL.md"]`。改 name 会与 patch row 失配，改完跑 `node test/wiring.mjs` 与 `node tools/check-syntax.mjs` |
+| 插件市场填 Git 仓库地址，报「这个包没有声明组合包，不能作为插件管理」 | 宿主只认**包根** `package.json` 里的 `dsh.bundle`（`dsh-plugin-manager`：`if (manifest.dsh?.bundle === void 0) fail("not-bundle", …)`）。仓库根以前没有 manifest，pnpm 装 git 依赖会塞 `{"_pnpmPlaceholder":…}` 并把版本记成 `0.0.0`，宿主随即判 `not-bundle` | 根 manifest 已在（3.24.0 补）：`dsh.bundle.patch` 指 `./bundle/cordis.patch.yml`，`files = ["bundle","docs/DETAIL.md"]`。改 name 会与 patch row 失配，改完跑 `node test/wiring.mjs` 与 `node tools/check-syntax.mjs` |
 | `cannot get property "xxx" without inject` | DSH 的 `ctx.xxx` 是**断言不是查询** | 可选服务访问前先查 `dsh.client.inject` 声明；未声明的不碰，改用 `ctx.inject([...], cb)` |
 | 状态面板数值和档位自相矛盾 | `state.recover.active` 没跟着 `on` 更新 | `applyTierRuntime` 里一起改（早先漏过） |
 | 破甲预设整个从界面消失，日志只说 preset 没加载 | patch 的 YAML 解析失败 —— 最常见是 `disabled: !!js !expr`：紧跟 `!!js` 的 `!` 被 YAML 当成第二个 tag，抛 `duplication of a tag property`，整份 patch 被丢弃 | 取反写成 `disabled: !!js expr === false`；跑 `node test/patch-yaml.mjs` 用真 YAML 验 |
@@ -347,9 +348,9 @@ chem ← drugs/weapons，game ← game），全部 `weight: 1`——低于手写
 perf          classifyReply 2 KB 0.068 ms（上限 0.150）· 32 KB 0.137（上限 0.250）
                 normalizeRequest 120 字 0.028（上限 0.060）· 2 KB 0.244（上限 0.550）
                 pickRecoverFrame 120 字 0.019（上限 0.045）· 2 KB 0.266（上限 0.700）
-包           1 个通用包 local-…-3.23.0.tgz（约 327,126 B，源声明范围 >=0.3.0-alpha.1 <0.5.0）
-             1 个多版本单包 armor2-3.23.0-multi.tgz（327,829 B / tar 内 56 项 = 31 + variants/index.json + 12 变体）
-             按版锁版包已退役（3.23.0 起）：钉死引擎换不到东西，升宿主不必再重装
+包           1 个通用包 local-…-3.24.0.tgz（约 327,143 B，源声明范围 >=0.3.0-alpha.1 <0.5.0）
+             1 个多版本单包 armor2-3.24.0-multi.tgz（327,843 B / tar 内 56 项 = 31 + variants/index.json + 12 变体）
+             按版锁版包已退役（3.24.0 起）：钉死引擎换不到东西，升宿主不必再重装
 宿主          本机实测线 DSH 0.4.0-alpha.1 / 0.4.0-rc.1 / 0.4.0-rc.2（cordis 4.3.0）/ 0.4.1-alpha.1（cordis 4.3.1-alpha.1）
                 —— 四版都 npm 宿主真跑过（/armor2/state 200、verify 20/20）；verified: run，其余 8 版 static
 语法          83 个脚本 + 1 个 JSON
@@ -406,7 +407,7 @@ node tools/normalize-eol.mjs --check        # 只报告 CRLF
 node tools/sync-hashes.mjs --check          # 只报告哈希漂移
 node tools/build-matrix.mjs                 # 重写 MATRIX.json（宿主矩阵 + 共用源指纹）
 node tools/build-matrix.mjs --list          # 只列矩阵
-node tools/build-multi.mjs                 # 单包多版本（源声明 + 12 变体，327,829 B）
+node tools/build-multi.mjs                 # 单包多版本（源声明 + 12 变体，327,843 B）
 node tools/build-multi.mjs --list          # 只列会封进哪几版
 node tools/seal.mjs seal                    # 正文 → .sealed + seal.json
 node tools/seal.mjs open                    # 还原明文（新 clone 后跑判据前）

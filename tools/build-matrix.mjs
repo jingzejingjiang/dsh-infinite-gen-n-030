@@ -2,7 +2,7 @@
 /**
  * 宿主矩阵盘点：把「支持哪些宿主」与「共用源指纹」写成一份 MATRIX.json。
  *
- * 3.23.0 起「每版宿主一个按版包」（engines.dsh 钉死单版本）已退役：
+ * 3.24.0 起「每版宿主一个按版包」（engines.dsh 钉死单版本）已退役：
  *   - 交付只有两条包：releases/v<ver>/local-dsh-infinite-gen-n-<ver>.tgz（源声明宿主线范围）
  *     与 releases/v<ver>/armor2-<ver>-multi.tgz（范围 + variants/ 由安装器合并）。
  *   - 为什么能删：0.3.0-alpha.1 起到 0.5.0 之前，cordis 契约面实测同构（seams / host-compat 逐条对着宿主源码验），
@@ -89,7 +89,7 @@ const doc = {
   version: VERSION,
   sharedRoot: "bundle",
   $note:
-    "按版锁版包（releases/v<ver>/dsh-<host>/…tgz，engines 钉死单版本）自 3.23.0 起退役；" +
+    "按版锁版包（releases/v<ver>/dsh-<host>/…tgz，engines 钉死单版本）自 3.24.0 起退役；" +
     "交付只有 local-dsh-infinite-gen-n-<ver>.tgz（源声明范围）与 armor2-<ver>-multi.tgz（范围 + variants）。" +
     "本文件是宿主矩阵与共用源指纹，供 test/matrix-build.mjs 与 docs-counts 对账。",
   engines: String((PKG.engines || {}).dsh || ""),

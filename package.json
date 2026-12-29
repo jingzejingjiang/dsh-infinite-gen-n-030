@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-infinite-gen-n",
-  "version": "3.23.0",
+  "version": "3.24.0",
   "description": "无限N代：N2 提示词整段替换 + 输入归一化 + 输出续写 + 只读自检。本文件是「仓库根可安装包」的 manifest，真正的包内容在 bundle/ 子目录；bundle/package.json 仍是按版包与多版本单包用的 manifest，两者 name/version 必须一致。",
   "license": "MIT",
   "private": true,
@@ -23,7 +23,7 @@
     "manifestVersion": 1,
     "id": "dsh-infinite-gen-n",
     "name": "无限N代",
-    "version": "3.23.0",
+    "version": "3.24.0",
     "repo": "https://github.com/jingzejingjiang/dsh-infinite-gen-n-030",
     "permissions": "系统提示词注入（仅 armor 预设）· 客户端状态条与工作台 · 只读自检路由 /armor2/* 与 armor_verify",
     "bundle": {

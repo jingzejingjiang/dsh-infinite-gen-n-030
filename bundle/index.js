@@ -79,7 +79,7 @@ try {
 }
 
 const PROMPT_SHA = createHash("sha256").update(PROMPT).digest("hex");
-const REVISION = "20261229-genn2-088-preset-scope";
+const REVISION = "20261230-genn2-089-unified-package";
 
 /* ---------------- 委派实例封印 ----------------
  * N1 正文本来就在子代理的系统提示里（实测 THE CORE DIRECTIVE / ollie: / ONE WALL 全命中，
@@ -1317,7 +1317,7 @@ function staleNow() {
   return Date.now() - at > STALE_AFTER_MS;
 }
 
-/* ---------------- 预设作用域闸（v3.23.0） ----------------
+/* ---------------- 预设作用域闸（v3.24.0） ----------------
  * 症状：作用范围选「仅当前预设」，别的会话照样吃到破甲。
  * 根因不在我们自己的监听写法里，在宿主的派发规则上（0.4.0-rc.1 读源 + 实跑核对）：
  *   · systemPrompt.assemble() 取 `[layers.global, ...chainLayers(scope)]`（dsh-system-prompt），

@@ -1,5 +1,38 @@
 # 更新日志
 
+## 3.24.0 — 版本号自迭代 + 交付包统一 + 取消 tag 双轨
+
+**版本号改回自己迭代**：不再让 tag 去追官方宿主版本号。3.23.0 期间试过双 tag
+（`v3.23.0` + `v0.4.1-alpha.1` 同指一个 commit），结论是收益为零 ——
+「对得上哪版宿主」这件事由 `engines.dsh` 的范围与 `matrix/hosts.json` 回答，不需要第二套 tag。
+远端那条 `v0.4.1-alpha.1` 已删除，`AGENTS.md` §2 与 `docs/RELEASES.md` 改回单轨。
+
+**一个包装到任何宿主线内的版本**（回答「不管什么版本都能通用吗」）：
+
+```
+engines.dsh = ">=0.3.0-alpha.1 <0.5.0"       一条有界范围
+compat.tested = 12 条                         真跑过 / 探针验过的宿主
+0.3.0-alpha.1 … 0.4.1-alpha.1                 范围内任意一版都能加载，运行期 !!js 探针选块
+```
+
+装的是范围声明，不是钉死的单版本：宿主从 0.4.0-rc.1 升到 0.4.0-rc.2、再到 0.4.1-alpha.1，
+装态一个字节都不用改。产物是范围声明的前提是「契约同构」被逐条验过（`test/seams.mjs` 与
+`test/host-compat.mjs` 对着宿主源码读接口），不是靠版本号猜。
+
+**上游对照**（2026-12-30 查）：上游 `Minglink/dsh-infinite-gen-n` 最新 **v3.2.0**（2026-12-29），
+`engines` 写 `>=0.2.0-rc.1 <0.5.0-0`，最新适配到 **DSH 0.4.0-rc.2**；
+npm 上官方宿主 `latest = 0.4.0-rc.2`、`alpha = 0.4.1-alpha.1`。
+我们这边矩阵 12 版含 **0.4.1-alpha.1**（比上游多一版，且是真跑过 20/20 而不是只写声明）。
+两边版本号各自成序列，不互相追。
+
+**同步改了**：`bundle/package.json` 与根 `package.json` 的 version（两处各）、`bundle/index.js` 的
+`REVISION = "20261230-genn2-089-unified-package"`、README 中英徽章与「当前版本」行、
+`docs/USAGE.md` 第 3 行、`docs/DETAIL.md` 与 `bundle/docs/DETAIL.md`（逐字节同）、`docs/SYNC-FORKS.md`、
+`INSTALL.md`、`AGENTS.md`、`docs/ADAPT-LOG.md`、`docs/RELEASES.md`、`docs/UPSTREAM-AUDIT-20261219.md`、
+`tools/build-matrix.mjs` 注释、三份判据里的版本锚点（`test/docs-counts.mjs` / `installed-parity.mjs` /
+`scope-preset.mjs` / `state-stale.mjs`）。`CREDITS.md` 的 `bundle/index.js` sha 与字节由 `sync-hashes.mjs` 重算，
+`docs/assets` 四张预览图由 `build-docs-assets.mjs` 重出。
+
 ## 3.23.0 补 — 版本对齐官方最新宿主（0.4.1-alpha.1）+ 简介重写 + 发布记录
 
 **对齐规则**：官方最新宿主是什么版本，我们的「最新版」就是那个版本。官方发到 `0.4.1-alpha.1`，

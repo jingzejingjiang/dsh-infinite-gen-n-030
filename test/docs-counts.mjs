@@ -234,7 +234,7 @@ const EN_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7,
 /* ── 2b. 共用文件数 ──────────────────────────────────────────────────── */
 let sharedFiles = null;
 let sharedSource = "";
-// 3.23.0 起按版锁版包退役：MATRIX.json 换成「宿主矩阵 + 共用源指纹」结构，
+// 3.24.0 起按版锁版包退役：MATRIX.json 换成「宿主矩阵 + 共用源指纹」结构，
 // 共用文件数记在顶层 fileCount（旧的 packages[].files 形态保留兜底，供老 releases 目录）。
 if (matrix && typeof matrix.fileCount === "number") {
   sharedFiles = matrix.fileCount;

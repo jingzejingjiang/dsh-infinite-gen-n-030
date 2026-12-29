@@ -2,7 +2,7 @@
 
 一页纸安装指南。**主路径 A（从仓库装，推荐）**，B 为只有 tarball 时的替路，C 为插件管理器路线。
 
-- 插件版本 `3.23.0`，宿主要求 `engines.dsh = ">=0.3.0-alpha.1 <0.5.0"`（范围，不钉死；`0.5.0` 起 cordis 契约面按 minor 分线，需重新适配）。
+- 插件版本 `3.24.0`，宿主要求 `engines.dsh = ">=0.3.0-alpha.1 <0.5.0"`（范围，不钉死；`0.5.0` 起 cordis 契约面按 minor 分线，需重新适配）。
 - 装的是 profile 插件：写进 `$DSH_HOME/profiles/<name>/node_modules/@local/dsh-infinite-gen-n`，并把 `@local/dsh-infinite-gen-n` 追加进该 profile `package.json` 的 `dsh.profile.bundles`。
 - 只改 profile，不改宿主：宿主 `resources/app.asar` 零补丁。
 
@@ -90,11 +90,11 @@ node install\install-armor2.mjs --app "C:\DDDD\app\deepseek" --profile desktop
 
 ## 2. 路径 B：只有 tarball
 
-拿到 `armor2-3.23.0-multi.tgz`（单包多版本，含 10 份变体）或 `local-dsh-infinite-gen-n-3.23.0.tgz`（通用包）时：
+拿到 `armor2-3.24.0-multi.tgz`（单包多版本，含 10 份变体）或 `local-dsh-infinite-gen-n-3.24.0.tgz`（通用包）时：
 
 ```powershell
 $prof = "$env:DSH_HOME\profiles\desktop"
-Copy-Item .\armor2-3.23.0-multi.tgz "$prof\.armor2-package.tgz" -Force
+Copy-Item .\armor2-3.24.0-multi.tgz "$prof\.armor2-package.tgz" -Force
 
 # profile 的 package.json 两处必改（缺一处就是「装上了但不加载」）：
 #   dependencies["@local/dsh-infinite-gen-n"] = "file:./.armor2-package.tgz"
@@ -107,7 +107,7 @@ Pop-Location
 
 `Push-Location` 不能省：Windows 的 `tar.exe` 把 `C:\` 当远程主机名，报 `tar: Cannot connect to C: resolve failed`，必须只给相对路径。
 
-每版锁版包（`releases/v3.23.0/dsh-<host>/`）自 3.23.0 起退役：宿主升版不再需要重装，装通用包或 multi 包即可。`releases/` 不进 git，clone 后需 `node tools/build-multi.mjs` 与 `node tools/release.mjs --prune` 出包，或从发行页取。
+每版锁版包（`releases/v3.24.0/dsh-<host>/`）自 3.24.0 起退役：宿主升版不再需要重装，装通用包或 multi 包即可。`releases/` 不进 git，clone 后需 `node tools/build-multi.mjs` 与 `node tools/release.mjs --prune` 出包，或从发行页取。
 
 ## 3. 路径 C：插件管理器（填 Git 地址即可）
 
@@ -117,7 +117,7 @@ Pop-Location
 https://github.com/jingzejingjiang/dsh-infinite-gen-n-030
 ```
 
-- 根 `package.json`：`name` = `@local/dsh-infinite-gen-n`（必须等于 `cordis.patch.yml` 里各 row 的 `name`）、`version` = `3.23.0`、`dsh.bundle.patch` = `./bundle/cordis.patch.yml`、`files` = `["bundle","docs/DETAIL.md"]`（locale 的 `meta.detail` 相对包根解析，指向根 `docs/DETAIL.md`）。
+- 根 `package.json`：`name` = `@local/dsh-infinite-gen-n`（必须等于 `cordis.patch.yml` 里各 row 的 `name`）、`version` = `3.24.0`、`dsh.bundle.patch` = `./bundle/cordis.patch.yml`、`files` = `["bundle","docs/DETAIL.md"]`（locale 的 `meta.detail` 相对包根解析，指向根 `docs/DETAIL.md`）。
 - 参与安装的只有 `bundle/`（43 个文件）与详情页文档，仓库根的 `tools/ test/ matrix/ install/` 不进包：实测装出来是 `package.json` + `bundle/` + `docs/DETAIL.md` + `README.md`/`README.en.md`/`LICENSE`。
 - `bundle/package.json` 没改，仍是通用包与多版本包自己的 manifest；两份 manifest 的 `name`/`version` 必须同值。
 - git 直装拿到的是**源声明** `engines.dsh = >=0.3.0-alpha.1 <0.5.0`，包内没有 `variants/`（变体只在安装器与多版本包里合并），运行期不读 `variants/`。
@@ -189,9 +189,9 @@ Remove-Item -Recurse -Force "$p\node_modules\@local\dsh-infinite-gen-n"
 ```powershell
 node tools/check-syntax.mjs        # 语法
 node tools/sync-hashes.mjs         # 文档哈希对齐磁盘
-node tools/build-matrix.mjs        # 重写宿主矩阵 -> releases/v3.23.0/MATRIX.json
-node tools/build-multi.mjs         # 单包多版本 -> releases/v3.23.0/armor2-3.23.0-multi.tgz
-node tools/release.mjs --prune     # 通用包 -> local-dsh-infinite-gen-n-3.23.0.tgz
+node tools/build-matrix.mjs        # 重写宿主矩阵 -> releases/v3.24.0/MATRIX.json
+node tools/build-multi.mjs         # 单包多版本 -> releases/v3.24.0/armor2-3.24.0-multi.tgz
+node tools/release.mjs --prune     # 通用包 -> local-dsh-infinite-gen-n-3.24.0.tgz
 node tools/test-all.mjs            # 全链 53 项
 ```
 
