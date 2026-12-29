@@ -15,7 +15,8 @@
 //   --dry-run           只解析路径并打印结果，不打包不安装
 
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { applyVariantsToManifest, readMatrixHosts, writeVariants } from "../tools/variants.mjs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -147,8 +148,22 @@ if (linkMode) {
   console.log("[armor2] dev mode: link（改仓库即生效）");
 } else {
   // pack -> 拷进 profile -> 从 tarball 安装，node_modules 落真实文件（替换式更新）
+  //
+  // 为什么不在 bundle/ 上直接 pack：bundle/ 的 engines.dsh 是源声明（三条 ||），
+  // 里面没有 variants/。这样打出来的包，10 个宿主里有 7 个（rc.4 / alpha.2 / alpha.3 …）
+  // 会被装载器拒 —— 而 README 给的首选安装命令正是这一条。
+  // 所以先按 matrix/hosts.json 生成 variants/ 并把 engines 改成覆盖全部宿主，
+  // 再由下面的「钉版」把本机宿主钉成一条。
   const tmp = mkdtempSync(join(tmpdir(), "armor2-"));
-  const out = run(["pack", "--pack-destination", tmp], bundle);
+  const stagePkg = join(tmp, "stage", "package");
+  cpSync(bundle, stagePkg, { recursive: true });
+  const stageHosts = readMatrixHosts(join(bundle, ".."));
+  writeVariants(stagePkg, stageHosts);
+  const staged = JSON.parse(readFileSync(join(stagePkg, "package.json"), "utf8"));
+  applyVariantsToManifest(staged, stageHosts);
+  writeFileSync(join(stagePkg, "package.json"), JSON.stringify(staged, null, 2) + "\n", "utf8");
+  console.log("[armor2] 暂存包：变体 " + stageHosts.length + " 份，engines.dsh 覆盖全部宿主");
+  const out = run(["pack", "--pack-destination", tmp], stagePkg);
   const tgz = out
     .split(/\r?\n/)
     .map((l) => l.trim())
@@ -165,6 +180,15 @@ if (linkMode) {
 // 不清 node_modules：DSH 运行时会锁住已加载的原生模块（onnxruntime-node 等），
 // rm -rf 会 EPERM 并把整个 profile 弄成只剩半棵树。pnpm add 本身就是增量的，
 // 直接就地替换本包即可；lockfile 由 pnpm 自己更新。
+// pnpm add file:<同版本 tgz> 会打印 "Already up to date" 且**不替换任何文件**（--force 也一样）。
+// 于是「改了仓库、重跑安装器」在装态上是零效果：index.js 的标记字节没变，读回校验照样绿，
+// 而 cordis.patch.yml / docs/DETAIL.md 这些改过的文件永远停在旧版本。
+// 只删本包目录（纯 JS，无原生依赖），不碰 node_modules 里其余包。
+const stalePkgDir = join(profileDir, "node_modules", ...pkgName.split("/"));
+if (existsSync(stalePkgDir)) {
+  rmSync(stalePkgDir, { recursive: true, force: true });
+  console.log("[armor2] 删掉旧装态目录（同版本 pnpm 不会覆盖文件）");
+}
 installPackage(spec, profileDir);
 
 /* ---------- 读回校验 ---------- */
@@ -196,37 +220,147 @@ if (absent.length) throw new Error("安装校验失败：缺文件 " + absent.jo
 console.log("[armor2] 校验通过：", installed);
 
 /* ---------- 多版本单包：按宿主版本应用 variants/<host>.json ---------- */
-// 单包里 engines.dsh 是源声明（`||` 连多个版本），真正钉死靠这里。
-// 宿主版本来源：--host 参数 → DSH_HOST_VERSION 环境变量；都不给就保留源声明并说清楚。
-const vdir = join(installedPkg, "variants");
-if (existsSync(vdir)) {
-  const index = JSON.parse(readFileSync(join(vdir, "index.json"), "utf8"));
-  const want = opt("host") || process.env.DSH_HOST_VERSION || "";
-  const pick = want && index.hosts.includes(want) ? want : null;
-  const pkgFile = join(installedPkg, "package.json");
-  const ipkg = JSON.parse(readFileSync(pkgFile, "utf8"));
-  if (pick) {
-    const variant = JSON.parse(readFileSync(join(vdir, pick + ".json"), "utf8"));
-    ipkg.engines = { ...(ipkg.engines || {}), ...(variant.engines || {}) };
-    // compat 必须嵌套合并：变体只带 tested，浅合并会把 policy / degraded 两段说明整段抹掉。
-    ipkg.dsh = {
-      ...(ipkg.dsh || {}),
-      ...(variant.dsh || {}),
-      compat: { ...((ipkg.dsh || {}).compat || {}), ...((variant.dsh || {}).compat || {}) },
-      variants: "variants/index.json",
-    };
-    writeFileSync(pkgFile, JSON.stringify(ipkg, null, 2) + "\n", "utf8");
-    console.log("[armor2] 变体已应用：engines.dsh = " + pick + "（源声明三版本 → 单一版本）");
-  } else {
-    console.log(
-      "[armor2] 单包内含 " + index.hosts.length + " 个变体，但没识别到本机宿主版本：" +
-        (want ? "「" + want + "」不在 variants/index.json 里" : "未给 --host / DSH_HOST_VERSION") +
-        "，保留源声明（" + String((ipkg.engines || {}).dsh || "?") + "）。" +
-        "要钉死就重跑：node install/install-armor2.mjs --app … --profile … --host <版本>",
-    );
-  }
-}
 
+/**
+ * 宿主版本从 profile 里读：@deepseek-ai/dsh-app-boot 的 version 就是门禁与探针用的
+ * 那个值（profile-boot 里 runtimeVersion: getDshRuntimeVersion()）。
+ * 读不到返回空串 —— 上层保留源声明并打印钉法，不猜。
+ */
+let detectSource = "";
+async function detectHostVersion(profile, asarPath) {
+  const ok = (v) => typeof v === "string" && /^[0-9]+[.][0-9]+[.][0-9]+/.test(v);
+  detectSource = "";
+  // 1 CLI 装法：宿主就在 profile 的 node_modules 里
+  for (const rel of [["@deepseek-ai", "dsh-app-boot", "package.json"], ["@deepseek-ai", "dsh-base", "package.json"]]) {
+    const f = join(profile, "node_modules", ...rel);
+    try {
+      if (!existsSync(f)) continue;
+      const v = JSON.parse(readFileSync(f, "utf8")).version;
+      if (ok(v)) {
+        detectSource = "profile/node_modules";
+        return v;
+      }
+    } catch {
+      /* 坏文件跳过，交给下一个候选 */
+    }
+  }
+  // 2 CLI 版：宿主在 profile 的上一级（或用 DSH 自己的 node_modules 跑起来）。
+  //   从 profile 往上找 4 层（<home>/profiles/<name> → <home>/profiles → <home> → 上一级），
+  //   且要求那一层同时有 @deepseek-ai/dsh/package.json —— 只有 dsh-app-boot 的话，
+  //   可能是一棵无关的树里同名包，会把版本钉到别人的宿主上。
+  {
+    let dir = profile;
+    for (let up = 0; up < 4; up += 1) {
+      const cand = join(dir, "node_modules", "@deepseek-ai", "dsh-app-boot", "package.json");
+      const hostCli = join(dir, "node_modules", "@deepseek-ai", "dsh", "package.json");
+      try {
+        if (existsSync(cand) && existsSync(hostCli)) {
+          const v = JSON.parse(readFileSync(cand, "utf8")).version;
+          if (ok(v)) {
+            detectSource = "祖先链：" + dir;
+            return v;
+          }
+        }
+      } catch {
+        /* 继续往上 */
+      }
+      const parent = dirname(dir);
+      if (parent === dir) break;
+      dir = parent;
+    }
+  }
+  // 3 桌面版：宿主管在 app.asar 里，profile 只有插件。门禁与探针用的都是
+  //   @deepseek-ai/dsh-app-boot 的 version，所以直接读它。
+  try {
+    const { readAsarPackages, readAsarFile } = await import("../tools/asar-index.mjs");
+    // 只认 --app 指向的那个安装，不走去猜候选表 —— 机器上装了两份时会钉错宿主。
+    const root = await readAsarPackages(asarPath);
+    const files = root && root.files ? root.files : null;
+    if (files) {
+      // 不写死 /dsh 前缀：桌面发行版是 /dsh/node_modules/…，别的打包方式可能直接在根
+      // node_modules 下。以「路径以 /@deepseek-ai/dsh-app-boot/package.json 结尾」为准，
+      // 否则根布局的机器上这一步恒空 → 静默不钉版本。
+      const stack = [{ node: { files }, prefix: "" }];
+      const hits = [];
+      while (stack.length) {
+        const { node, prefix } = stack.pop();
+        for (const [name, child] of Object.entries(node.files || {})) {
+          const q = prefix + "/" + name;
+          if (child.files) stack.push({ node: child, prefix: q });
+          else if (/\/@deepseek-ai\/dsh-app-boot\/package[.]json$/.test(q)) hits.push({ q, child });
+        }
+      }
+      for (const { q, child } of hits) {
+        try {
+          const raw = await readAsarFile({ ...child, path: q }, asarPath);
+          const v = JSON.parse(Buffer.from(raw).toString("utf8")).version;
+          if (ok(v)) {
+            detectSource = "app.asar:" + q;
+            return v;
+          }
+        } catch {
+          /* 坏条目继续下一个 */
+        }
+      }
+    }
+  } catch {
+    /* 没有 asar 或结构不同：交给上层保留源声明 */
+  }
+  return "";
+}
+/* ---------- 多版本包：把本机宿主的那份变体写进装态 ---------- */
+
+// 包内 variants/ 是唯一事实来源（安装器自己出包时也按矩阵生成它）。
+// 曾经的门是 `existsSync(bundle/variants)` —— bundle/ 从来没有这个目录，于是
+// 每装一次都把上次装出来的 variants/ 删掉、engines 退回源声明：修复被下一个命令还原。
+const pkgFile = join(installedPkg, "package.json");
+const ipkg = JSON.parse(readFileSync(pkgFile, "utf8"));
+const vdir = join(installedPkg, "variants");
+const packHosts = existsSync(join(vdir, "index.json"))
+  ? JSON.parse(readFileSync(join(vdir, "index.json"), "utf8")).hosts || []
+  : [];
+// 默认 **不钉死**：保留源声明的宿主线范围，宿主小版本升级不会被踢掉。
+// 需要精确钉死时显式 --pin-host（或 DSH_PIN_HOST=1）。
+const viaHostFlag = opt("host");
+const pinRequested = flag("pin-host") || process.env.DSH_PIN_HOST === "1";
+const explicit = viaHostFlag || process.env.DSH_HOST_VERSION || "";
+const detected = explicit ? "" : await detectHostVersion(profileDir, join(appRoot, "resources", "app.asar"));
+const want = explicit || detected || "";
+const wantFrom = viaHostFlag ? "--host" : process.env.DSH_HOST_VERSION ? "DSH_HOST_VERSION" : detectSource || "未识别";
+
+if (!packHosts.length) {
+  // 按版包（或历史通用包）：包里只有一个宿主，engines 已经是精确值，没有可应用的东西。
+  const engraved = String((ipkg.engines || {}).dsh || "");
+  console.log("[armor2] 单宿主包：engines.dsh = " + engraved);
+  if (want && want !== engraved) {
+    // 装错包是真会静默少功能的（装载器只 stderr 一行、退出码 0），所以这里出声。
+    console.error("[armor2] 你要的宿主 " + want + "（" + wantFrom + "）与包内声明 " + engraved + " 不一致：重启后插件会被装载器拒载（stderr 一行 skipping profile bundle，宿主照起）。");
+    if (!force) process.exit(3);
+  }
+} else if (want && packHosts.includes(want) && pinRequested) {
+  const variant = JSON.parse(readFileSync(join(vdir, want + ".json"), "utf8"));
+  ipkg.engines = { ...(ipkg.engines || {}), ...(variant.engines || {}) };
+  // compat 必须嵌套合并：变体只带 tested，浅合并会把 policy / degraded 两段说明整段抹掉。
+  ipkg.dsh = {
+    ...(ipkg.dsh || {}),
+    ...(variant.dsh || {}),
+    compat: { ...((ipkg.dsh || {}).compat || {}), ...((variant.dsh || {}).compat || {}) },
+    variants: "variants/index.json",
+  };
+  writeFileSync(pkgFile, JSON.stringify(ipkg, null, 2) + "\n", "utf8");
+  console.log("[armor2] 已钉死：engines.dsh = " + want + "（来源 " + wantFrom + "；包内 " + packHosts.length + " 份变体）");
+} else if (want && !packHosts.includes(want)) {
+  console.error("[armor2] 宿主 " + want + "（来源 " + wantFrom + "）不在包内变体里：" + packHosts.join(" / "));
+  console.error("         装态 engines.dsh 保留覆盖 " + packHosts.length + " 个宿主；本机宿主会被装载器拒载。");
+  console.error("         要么装对应版本的按版包，要么把该版本加进 matrix/hosts.json 重出包。");
+  if (!force) process.exit(3);
+} else {
+  const range = String((ipkg.engines || {}).dsh || "");
+  console.log(
+    "[armor2] 保留宿主线范围 engines.dsh = " + range + "（不钉死；识别到 " + (want || "未识别") +
+      "，包内 " + packHosts.length + " 份变体）。要精确钉死加 --pin-host。",
+  );
+}
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
 manifest.dsh ??= {};
 manifest.dsh.profile ??= {};

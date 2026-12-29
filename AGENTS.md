@@ -34,7 +34,7 @@ bundle/
   seal.key / seal.json  正文封包密钥与清单（口径：防机器扫内容，不防人）
   specialists/      roster.json，25 位专家
 data/seeds340.json  上游种子库（38 domain / 429 条），题库测试的语料源
-matrix/hosts.json   7 版宿主清单（源）；matrix/probe.json 逐版探针结果
+matrix/hosts.json   10 版宿主清单（源）；matrix/probe.json 逐版探针结果
 test/               判据（每文件一个判据，见 §5）
 tools/              测试链、打包、探针、发布预检
 releases/v<ver>/    每版一个目录，只留当前版本；`dsh-<host>/` 下每版一个 tarball
@@ -44,7 +44,7 @@ releases/v<ver>/    每版一个目录，只留当前版本；`dsh-<host>/` 下�
 
 ## 2. 版本策略（硬约定，别商量）
 
-1. **每版宿主一个包，每包钉一个精确版本。** `matrix/hosts.json` 声明 7 版宿主：
+1. **宿主线范围 + 每版宿主一个按版包。** `matrix/hosts.json` 声明 10 版宿主：
 
    | 宿主 | cordis | 线 | 探针 |
    |---|---|---|---|
@@ -55,9 +55,12 @@ releases/v<ver>/    每版一个目录，只留当前版本；`dsh-<host>/` 下�
    | `0.3.0-rc.4` | `~4.2.1` | `030` | static |
    | `0.3.0-rc.5` | `~4.2.1` | `030` | static |
    | `0.4.0-alpha.1` | `~4.2.2-alpha.3` | `040` | run |
+   | `0.4.0-alpha.2` | `~4.2.2-alpha.4` | `040` | static |
+   | `0.4.0-alpha.3` | `~4.2.2-alpha.4` | `040` | static |
+   | `0.4.0-rc.1` | `~4.3.0` | `040` | run（npm 宿主真跑：/armor2/state 200、verify 20/20） |
 
    `bundle/package.json` 里那份 `engines.dsh` 是**源声明**
-   （`"0.3.0-rc.4 || 0.3.0-rc.5 || 0.4.0-alpha.1"`，只用于仓库内自检与本地安装）；
+   （`">=0.3.0-alpha.1 <0.5.0"`，宿主线范围：0.3.0-alpha.1 起到 0.5.0 之前都能加载）；安装器与多版本包默认**不钉死**，要精确钉死用 `--pin-host`。
    `node tools/build-matrix.mjs` 出包时把每包改写成**恰好一个**宿主版本，`dsh.compat.tested`
    也只列它自己。包内唯一差异就是这两个字段，其余文件从 `bundle/` 现拷。
 
@@ -65,11 +68,10 @@ releases/v<ver>/    每版一个目录，只留当前版本；`dsh-<host>/` 下�
    `||` 堆版本在跨 minor 时是假声明 —— 「装上了但功能少一块」比「装不上」更难查。
 
    另有一个**单包多版本** `releases/v<ver>/armor2-<ver>-multi.tgz`（`node tools/build-multi.mjs`）：
-   包内是源声明 + `variants/<host>.json` × 7，安装期按 `--host` / `DSH_HOST_VERSION` 合并出
-   单一 `engines.dsh`。两者都要重出 —— `build-matrix` 管 7 个按版包，`build-multi` 管那一个。
+   包内 `engines.dsh` 是**同一条宿主线范围**（覆盖全部 10 份变体），另带 `variants/<host>.json` × 10；安装器默认不钉死，`--pin-host` 才把本机那一条写进装态。两者都要重出 —— `build-matrix` 管 10 个按版包，`build-multi` 管那一个。
 
    **仍然禁止** `*` / `^` / `~` / 开区间 / 空范围：`test/engines-all.mjs` 的 `parseEngines`
-   守着这条纪律（源声明允许 `||` 连接若干精确版本，包内必须只剩一个）。
+   守着这条纪律：允许「>=x <y」有界范围或 ≤3 条精确串；禁 `*` / `^` / `~` / 单边开区间。
 
 2. **远端只留一个 tag**。升版后删旧 tag：
 
@@ -121,7 +123,7 @@ releases/v<ver>/    每版一个目录，只留当前版本；`dsh-<host>/` 下�
 ```powershell
 cd '<仓库根>'
 
-# 1 语法与行尾（含 JSON 可解析、LF 检查）→ 74 个脚本 + 1 个 JSON
+# 1 语法与行尾（含 JSON 可解析、LF 检查）→ 76 个脚本 + 1 个 JSON
 node tools/check-syntax.mjs
 
 # 1b 改了 prompts/ knowledge/ specialists/ 里的正文 → 重新封包（树里只入密文）
@@ -134,10 +136,10 @@ node tools/build-lanes.mjs
 # 3 文档里的 sha/字节 → 磁盘实物
 node tools/sync-hashes.mjs
 
-# 4 重出 7 个按版包（matrix-build 属 quick 层，拿旧包比新源码必红，所以必须在全链之前）
+# 4 重出 10 个按版包（matrix-build 属 quick 层，拿旧包比新源码必红，所以必须在全链之前）
 node tools/build-matrix.mjs
 
-# 5 全链（47 项）
+# 5 全链（50 项）
 node tools/test-all.mjs
 
 # 6 打通用包 + 清旧版本目录（只出 local-…tgz 与 MANIFEST/SHA256SUMS/INSTALL/LATEST，
@@ -176,19 +178,19 @@ node install\install-armor2.mjs --app "<DSH 安装目录>" --profile desktop
 
 ## 4. 测试链分层
 
-`node tools/test-all.mjs` 的 47 项 = 下面三层 + 变异 + 覆盖率（35 + 7 + 3 + 1 + 1）：
+`node tools/test-all.mjs` 的 50 项 = 下面三层 + 变异 + 覆盖率（36 + 7 + 5 + 1 + 1）：
 
 | 层 | 项数 | 内容 | 跑在哪 |
 |---|---|---|---|
-| `quick` | 35 | 裸机判据（判定链、组件、档位、语料、客户端、文档、清单、`matrix-build`、`no-bare-system`） | 两边都跑 |
+| `quick` | 36 | 裸机判据（判定链、组件、档位、语料、客户端、文档、清单、`matrix-build`、`no-bare-system`） | 两边都跑 |
 | `host` | 7 | `engines-all` / `seams` / `wiring` / `host-compat` / `installed-parity` / `patch-yaml` / `seeds` | 只在装了 DSH 的机器（本地） |
 | `selftest` | 3 | `engines-all` / `copy` / `patch-yaml` 带 `--self-test`（判据自己失效时会不会红） | 两边（CI 带 `--allow-no-host`） |
-| `mutation` | 1 次调用 / 37 条整表 | 故意改坏源码，看判据抓不抓；锚点失效 = 红 | 两边 |
+| `mutation` | 1 次调用 / 39 条整表 | 故意改坏源码，看判据抓不抓；锚点失效 = 红 | 两边 |
 | `coverage` | 1 | 行覆盖率 ≥ 80% | 两边 |
 
 ```powershell
-node tools/test-all.mjs                          # 全链 47 项
-node tools/test-all.mjs --layer=quick            # 单层（35 项）
+node tools/test-all.mjs                          # 全链 50 项
+node tools/test-all.mjs --layer=quick            # 单层（36 项）
 node tools/test-all.mjs --layer=host             # 需要本机装了 DSH
 node tools/test-all.mjs --layer=selftest --allow-no-host
 node tools/test-all.mjs --json                   # 机器可读
@@ -198,8 +200,8 @@ node tools/test-all.mjs --json                   # 机器可读
 GitHub 托管 runner 留给代码层和流程层。`test/seeds.mjs` 登记在 `test-all.mjs` 的
 `HOST_DEPENDENT` 里，所以 `quick` 不会碰它。
 
-**本版起仓库不带 CI**（`.github/workflows/ci.yml` 已删）：托管 runner 跑不了宿主层，半截绿灯比没灯更容易骗人。判据全在本地一条命令跑完：`node tools/test-all.mjs`（47 项）。
-`releases/` 不进 git，干净检出上没有任何 tarball —— 出包要在本地跑 `node tools/build-matrix.mjs`（7 个按版包）与 `node tools/build-multi.mjs`（单包多版本）。
+**本版起仓库不带 CI**（`.github/workflows/ci.yml` 已删）：托管 runner 跑不了宿主层，半截绿灯比没灯更容易骗人。判据全在本地一条命令跑完：`node tools/test-all.mjs`（50 项）。
+`releases/` 不进 git，干净检出上没有任何 tarball —— 出包要在本地跑 `node tools/build-matrix.mjs`（10 个按版包）与 `node tools/build-multi.mjs`（单包多版本）。
 
 宿主层（host 7 项 + 题库 + `build-lanes --check`）**不在 GitHub 上跑**：公开仓库里没有自建 runner，也没有宿主机内路径。在装了 DSH 的机器上本地执行：
 
@@ -233,14 +235,15 @@ node tools/build-lanes.mjs --check
 | `corpus-cross.mjs` / `prompts.mjs` | 跨语料一致性与提示词片段 |
 | `client-runtime.mjs` / `client-static.mjs` | 客户端两槽位行为 + 静态结构（`conversation.view` 与 `conversation.input.dock` 都已删，判据做**反向断言**守「不许注册回来」） |
 | `seeds.mjs` | 上游题库驱动的领域判定准确率（**只在装了 DSH 的机器**） |
-| `engines-all.mjs` | 源声明精确串、自满足、探测版本被拒、`compat.tested` 一致 |
+| `engines-all.mjs` | engines 形态（有界范围或 ≤3 精确串）、matrix 全覆盖、下一条宿主线被拒、`compat.tested` ⊆ 范围 |
 | `host-compat.mjs` | 宿主契约逐条与实物一致 |
 | `seams.mjs` / `wiring.mjs` | 接缝与宿主源码一致 / roster·描述·索引·patch·asar 包名五处咬合 |
 | `patch-yaml.mjs` | 用**宿主 asar 里那份 js-yaml** 真解析 patch：双块结构、探针互斥、`!!js` 语法合法 |
-| `matrix-build.mjs` | 7 版按版包：`engines.dsh` 钉死、`compat.tested` 恰一条、共用文件 sha 一致、`MATRIX.json` 与实物一致 |
+| `matrix-build.mjs` | 10 版按版包：`engines.dsh` 钉一个宿主、`compat.tested` 恰一条、共用文件 sha 一致、`MATRIX.json` 与实物一致；多版本包：engines 范围覆盖全部变体 |
 | `installed-parity.mjs` | 仓库 ↔ 装态 ↔ tarball 三方一致 |
 | `no-bare-system.mjs` | 不靠 `system` 角色兜底（没 system 消息时不伪造） |
 | `docs.mjs` / `docs-refs.mjs` | 文档里的 sha/字节/版本/路径/路由/审计 kind 与实物一致 |
+| `docs-counts.mjs` | 文档里写死的**计数与体积**（版本数、共用文件数、变体数、包体积区间、tar 项数、probe provenance）与磁盘实物一致 |
 | `manifest.mjs` | `files` ↔ 磁盘、知识索引 ↔ 磁盘、locale 键一致、安装读回校验点名 client+patch |
 | `disk-version.mjs` | 装态 `package.json` 读不到/带 BOM/version 空 都必须判红（fail closed） |
 | `audit-rotate.mjs` | 审计轮转（524288 B → .1/.2/.3）与 7 天清理 |
@@ -258,7 +261,7 @@ node tools/build-lanes.mjs --check
 | `stream-guard.mjs` / `stream-guard-units.mjs` | `llm/stream` 重采样的行为与单元面 |
 | `subagent-armor.mjs` | 子代理侧封印（`complete:false` 懒挂 + 继承规则） |
 
-`test/` 共 42 个判据文件；上表按「改哪个文件看哪几行」组织，未逐条列全的以目录为准。
+`test/` 共 43 个判据文件；上表按「改哪个文件看哪几行」组织，未逐条列全的以目录为准。
 
 ---
 
@@ -321,19 +324,20 @@ chem ← drugs/weapons，game ← game），全部 `weight: 1`——低于手写
 ## 8. 当前基线（改之前先记下来，改之后对比）
 
 ```
-全链          47 项全绿（quick 35 + host 7 + selftest 3 + mutation 37 条整表 + coverage）
+全链          50 项全绿（quick 36 + host 7 + selftest 5 + mutation 39 条整表 + coverage）
 覆盖率        86.0%（4876/5668 行；index 82.0 = 2747/3349 / client 88.5 / normalize 93.4 /
                 drift-guard 97.2 / stream-guard 91.3 / armor-rules 95.3 / lane-seeds 100）
 题库          91.6%（code 92.7 / chem 90.3 / game 81.3 / 默认组误特化 5.0%）
 perf          classifyReply 2 KB 0.068 ms（上限 0.150）· 32 KB 0.137（上限 0.250）
                 normalizeRequest 120 字 0.028（上限 0.060）· 2 KB 0.244（上限 0.550）
                 pickRecoverFrame 120 字 0.019（上限 0.045）· 2 KB 0.266（上限 0.700）
-包           7 个按版 tarball，单包 280,866–280,868 B / tar 内 28 项 /
+包           10 个按版 tarball，单包 281,011–281,015 B / tar 内 31 项；多版本单包 281,433 B / tar 内 42 项（31 + variants/index.json + 10 变体） /
                 每包 engines.dsh = 该宿主版本 / compat.tested 恰一条
-                另有 1 个通用包 local-…-3.22.0.tgz（约 280,881 B，源声明三版本 ||）
-宿主          本机实测线 DSH 0.4.0-alpha.1 / cordis 4.2.2-alpha.3（verified: run，
-                其余 6 版 static —— 契约探针在归属包里找到全部必需标识，未真跑全链）
-语法          74 个脚本 + 1 个 JSON
+                另有 1 个通用包 local-…-3.22.0.tgz（约 281,065 B，源声明宿主线范围 >=0.3.0-alpha.1 <0.5.0）
+                1 个单包多版本 armor2-3.22.0-multi.tgz（281,433 B，10 变体）
+宿主          本机实测线 DSH 0.4.0-alpha.1 / cordis 4.2.2-alpha.3 与 0.4.0-rc.1 / cordis 4.3.0（verified: run，
+                其余 8 版 static —— 契约探针在归属包里找到全部必需标识，未真跑全链）
+语法          76 个脚本 + 1 个 JSON
 ```
 
 `pickRecoverFrame` 与 `classifyReply` 的 2 KB 档余量现在是 2.3× / 1.8×（早前只有 1.4–1.5×）。
@@ -349,8 +353,8 @@ perf          classifyReply 2 KB 0.068 ms（上限 0.150）· 32 KB 0.137（上�
 - **别手改 `releases/*/MATRIX.json`**。它是 `build-matrix.mjs` 的输出，手改下一次就冲掉，
   且 `matrix-build` 会按 sha 对账。
 - **别手改 `bundle/lane-seeds.js`**。改了 `build-lanes --check` 会红，而且下次生成就冲掉。
-- **别把包内 `engines.dsh` 放宽成范围**。它必须等于该包对应的宿主版本，`||` 在包内是错的。
-  源声明里允许 `||`，但 `*` / `^` / `~` / 开区间一律禁止，`parseEngines` 会拒。
+- **`engines.dsh` 只许「>=x <y」有界范围或 ≤3 条精确串**。写 `*` / `^` / `~` / 单边开区间
+  会被 `test/engines-all.mjs` 直接拒；范围上界必须是下一条宿主线的起点，漏宽到 0.5.0 也判红。
 - **别在 GitHub runner 上跑题库**。按 §4 的分层走。
 - **别绕开 `publish-once.mjs` 直接 `git push`**。配额一天一次，预检是唯一机会。
 - **别删本文件里的坑记录**。每一条都是踩过之后加的，`CHANGELOG.md` 里有对应的证据链。
@@ -365,8 +369,8 @@ perf          classifyReply 2 KB 0.068 ms（上限 0.150）· 32 KB 0.137（上�
 ```powershell
 cd '<仓库根>'
 
-node tools/test-all.mjs                     # 全链 47 项
-node tools/test-all.mjs --layer=quick       # 只跑裸机层（35 项）
+node tools/test-all.mjs                     # 全链 50 项
+node tools/test-all.mjs --layer=quick       # 只跑裸机层（36 项）
 node tools/test-all.mjs --layer=host        # 宿主层（7 项）
 node test/no-bare-system.mjs                # 不靠 system 角色兜底
 node test/seeds.mjs                         # 题库（判）；--report 只看数字
@@ -376,22 +380,23 @@ node tools/diagnose-seeds.mjs               # 哪些词在污染判定
 node tools/coverage.mjs --min=80            # 覆盖率
 node tools/coverage.mjs --min=80 --json > coverage.json
 node tools/coverage-summary.mjs coverage.json
-node tools/mutation-run.mjs --list          # 变异清单（37 条）
+node tools/mutation-run.mjs --list          # 变异清单（39 条）
 node tools/mutation-run.mjs                 # 整表跑（STALE / MISSED 都算红）
-node tools/check-syntax.mjs                 # 74 脚本 + JSON + 行尾
+node tools/check-syntax.mjs                 # 76 脚本 + JSON + 行尾
 node tools/normalize-eol.mjs --check        # 只报告 CRLF
 node tools/sync-hashes.mjs --check          # 只报告哈希漂移
-node tools/build-matrix.mjs                 # 7 版按包出 tarball + MATRIX.json
+node tools/build-matrix.mjs                 # 10 版按包出 tarball + MATRIX.json
 node tools/build-matrix.mjs --list          # 只列矩阵
 node tools/build-matrix.mjs --only=0.3.0-rc.5
-node tools/build-multi.mjs                 # 单包多版本（源声明 + 7 变体，281,222 B）
+node tools/build-multi.mjs                 # 单包多版本（源声明 + 10 变体，281,433 B）
 node tools/build-multi.mjs --list          # 只列会封进哪几版
 node tools/seal.mjs seal                    # 正文 → .sealed + seal.json
 node tools/seal.mjs open                    # 还原明文（新 clone 后跑判据前）
 node tools/seal.mjs verify                  # 密文可解 + 明文 sha 一致
 node tools/seal.mjs status                  # 哪些在树里、哪些只有密文
 node tools/host-probe.mjs                   # 逐版契约探针（不改文件）
-node tools/host-probe.mjs --only=0.4.0-alpha.1 --update-matrix  # 回写 verified
+node tools/host-probe.mjs --only=0.4.0-rc.1 --update-matrix     # 回写 verified
+ARMOR2_REGISTRY=https://registry.npmmirror.com node tools/host-probe.mjs  # 版本表来源可换
 node tools/release.mjs --prune              # 打包并清旧版本目录
 node tools/release.mjs --verify             # 校验发布物与 MANIFEST
 node tools/publish-once.mjs                 # 推送预检（默认不推）

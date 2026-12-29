@@ -1,12 +1,12 @@
 {
   "name": "@local/dsh-infinite-gen-n",
   "version": "3.22.0",
-  "description": "无限N代（按宿主版本分包：0.3.0 / 0.4.x 共 7 版，每包精确钉一个宿主版本）：N2 提示词整段替换 + 输入归一化 + 输出续写 + 只读自检，零改宿主文件。",
+  "description": "无限N代（按宿主版本分包：0.3.0 / 0.4.x 共 10 版，每包精确钉一个宿主版本，多版本单包含 10 份变体）：N2 提示词整段替换 + 输入归一化 + 输出续写 + 只读自检，零改宿主文件。",
   "license": "MIT",
   "private": true,
   "type": "module",
   "engines": {
-    "dsh": "0.3.0-rc.4 || 0.3.0-rc.5 || 0.4.0-alpha.1"
+    "dsh": ">=0.3.0-alpha.1 <0.5.0"
   },
   "exports": {
     ".": "./index.js",
@@ -53,13 +53,20 @@
       ]
     },
     "compat": {
-      "policy": "one-dsh-version",
+      "policy": "host-line",
       "tested": [
+        "0.3.0-alpha.1",
+        "0.3.0-rc.1",
+        "0.3.0-rc.2",
+        "0.3.0-rc.3",
         "0.3.0-rc.4",
         "0.3.0-rc.5",
-        "0.4.0-alpha.1"
+        "0.4.0-alpha.1",
+        "0.4.0-alpha.2",
+        "0.4.0-alpha.3",
+        "0.4.0-rc.1"
       ],
-      "degraded": "engines.dsh 只列实测过的精确版本串，用 || 连接；不出现 * / ^ / ~ / 开区间。宿主换到未列出的小版本时装载器直接以 incompatible-version 拒绝，不会出现「装上了但功能少一块」。v3.16.3 起接受三个版本，分成两条宿主线：0.3.0-rc.4/rc.5 共用 cordis.patch.yml（宿主 roster 含 delegation 组与 workflow-ptc），0.4.0-alpha.1 与 0.3.0-rc.x 共用同一份 cordis.patch.yml（单文件双块，`!!js` 探针按 profileContext.runtimeVersion 在运行期二选一），不需要切换 patch 路径，仓库里也不存在第二份 patch 文件。"
+      "degraded": "engines.dsh 是宿主线范围 「>=0.3.0-alpha.1 <0.5.0」：范围内任意小版本都能加载，上界是下一条宿主线（0.5.0 起 cordis 按 minor 分线）。不出现 * / ^ / ~ / 单边开区间。宿主版本不在声明里时，装载器把该插件置成 disabled 并往 stderr 写一行 `dsh: disabling profile plugin <row>: …`，宿主照常启动（退出码 0）——所以「起得来」不等于「挂上了」，验收要打 /armor2/state。三条上限只约束本文件的源声明（一宿主一线、最多三版，都得真跑过）；多版本单包（armor2-<ver>-multi.tgz）与安装器打出来的包，包内 engines.dsh 会写成全部 10 个宿主的 || 串，因为变体只在安装期合并、而装载器在合并之前就用 engines 判兼容。patch 只有一份 cordis.patch.yml，单文件双块，`!!js` 探针按 profileContext.runtimeVersion 在运行期二选一。"
     }
   }
 }

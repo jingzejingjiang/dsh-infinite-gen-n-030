@@ -7,7 +7,7 @@
 上游许可原文逐字保留：[`licenses/UPSTREAM-NONCOMMERCIAL.txt`](./licenses/UPSTREAM-NONCOMMERCIAL.txt)（1,561 B，取自上游 `LICENSE`）。
 
 本仓库起初是上游在 **DeepSeek Harness 0.3.0** 上的移植；3.x 期间 `index.js` / `client.js` / `N1` / `N2`
-已整体重写并扩展到 7 个宿主版本，"移植"只作为来源说明保留，不是逐字节复制品。
+已整体重写并扩展到 10 个宿主版本，"移植"只作为来源说明保留，不是逐字节复制品。
 
 ## 文件与上游的关系
 
@@ -39,7 +39,7 @@ Get-FileHash bundle\prompts\N1.md -Algorithm SHA256
 3. **宿主清洗降级为可选**：`config.stripIdentity: true` 时才挂 `system-prompt/assemble` waterfall 清 `harness:identity`，默认关闭。
 4. **预设 roster 自动派生**：`tools/build-preset.mjs` 读官方 standard 预设，跟随宿主版本的 `tool-document` / `tool-cordis` 变化，不手工维护上百行。
 5. **工具表不裁剪**：预设工具表与宿主 `standard.patch.yml` 逐行一致，避免「启用但无法加载的行让整个预设被判 BROKEN」。
-6. **一个宿主版本一个包**：`matrix/hosts.json` 列 7 个宿主版本，`tools/build-matrix.mjs` 各出一个 tarball，包内唯一差异是 `engines.dsh` 与 `compat.tested`。
+6. **一个宿主版本一个包**：`matrix/hosts.json` 列 10 个宿主版本，`tools/build-matrix.mjs` 各出一个 tarball，包内唯一差异是 `engines.dsh` 与 `compat.tested`。
 
 ## 上游版权声明（保留）
 

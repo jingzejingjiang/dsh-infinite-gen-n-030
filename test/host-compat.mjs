@@ -7,7 +7,7 @@
 //   node test/host-compat.mjs              跑全部判据
 //   node test/host-compat.mjs --self-test  判据自检（每条用一个坏样本证明它会红）
 //   node test/host-compat.mjs --verbose    每项打证据行
-import { readFileSync, existsSync } from "node:fs";
+import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,6 +17,11 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "..");
 // 宿主路径：环境变量优先；没设时 asar 走宿主探测（DSH_APP_ASAR → 常见安装位置），DSH_HOME 落 ~/.dsh。
 const ASAR = process.env.ARMOR2_ASAR || resolveAsar();
+// 宿主源码的第二来源：npm 装的宿主（CLI 版，或临时拉的一棵版本树）。
+// 没有这层，本判据永远只对着桌面 asar 绿 —— 拿它去证明「rc.1 也兼容」是假的。
+//   ARMOR2_HOST_SOURCE=npm ARMOR2_NPM_ROOT=<树根> node test/host-compat.mjs
+const NPM_ROOT = process.env.ARMOR2_NPM_ROOT || "";
+const USE_NPM = String(process.env.ARMOR2_HOST_SOURCE || "").toLowerCase() === "npm" || NPM_ROOT !== "";
 const DSH_HOME = process.env.DSH_HOME || join(homedir(), ".dsh");
 const PROFILE = join(DSH_HOME, "profiles/desktop");
 const VERBOSE = process.argv.includes("--verbose");
@@ -53,10 +58,7 @@ function asarRead(asar, path) {
   }
   return null;
 }
-function asarHas(asar, path) {
-  for (const f of walkAsar(asar.header)) if (f.path === path) return true;
-  return false;
-}
+
 function asarPackageDirs(asar) {
   const dirs = new Set();
   for (const f of walkAsar(asar.header)) {
@@ -66,7 +68,9 @@ function asarPackageDirs(asar) {
   return dirs;
 }
 
-/* ---------- 本地实物读取 ---------- */
+/* ---------- 宿主源码：asar 或 npm 树（npm 少一层 `dsh/` 前缀） ---------- */
+let HOST = null; // { kind: "asar", asar } | { kind: "npm", root }
+
 function readLocal(p) {
   try {
     return readFileSync(p, "utf8");
@@ -75,24 +79,73 @@ function readLocal(p) {
   }
 }
 
+function readSrc(p) {
+  if (!HOST) return null;
+  if (HOST.kind === "npm") {
+    const rel = String(p).replace(/^dsh\//, "");
+    // asar 里 dsh/ 是桌面发行版的包根；npm 树里对应的是 @deepseek-ai/dsh 自己。
+    // 少这条映射会读到空串 -> 宿主版本为空 -> patch 选成 0.3 块 -> 一串假红灯。
+    const abs =
+      rel === "package.json"
+        ? join(HOST.root, "node_modules", "@deepseek-ai", "dsh", "package.json")
+        : join(HOST.root, ...rel.split("/"));
+    return existsSync(abs) ? readLocal(abs) : null;
+  }
+  return asarRead(HOST.asar, p);
+}
+
+function hostPackageDirs() {
+  if (!HOST) return new Set();
+  if (HOST.kind === "asar") return asarPackageDirs(HOST.asar);
+  // npm 树：node_modules/<pkg>/package.json 与 node_modules/@scope/<pkg>/package.json
+  const dirs = new Set();
+  const walkPkgs = (dir, scope) => {
+    let names = [];
+    try {
+      names = readdirSync(dir);
+    } catch {
+      return;
+    }
+    for (const name of names) {
+      if (name.startsWith("@")) {
+        walkPkgs(join(dir, name), name);
+        continue;
+      }
+      if (existsSync(join(dir, name, "package.json"))) dirs.add(scope ? scope + "/" + name : name);
+    }
+  };
+  walkPkgs(join(HOST.root, "node_modules"), "");
+  return dirs;
+}
+
 /* ---------- 判据主体 ---------- */
 function run() {
-  let asar;
-  try {
-    asar = openAsar(ASAR);
-    check("宿主 app.asar 可解析", true, `${ASAR} ${asar.buf.length} B`);
-  } catch (error) {
-    check(
-      "宿主 app.asar 可解析",
-      false,
-      (existsSync(ASAR) ? "" : "未找到 app.asar（设置 DSH_APP_ASAR：" + ASAR + "）· ") +
-        String((error && error.message) || error),
-    );
-    return; // 后面全部依赖 asar
+  if (USE_NPM) {
+    const dep = join(NPM_ROOT, "node_modules", "@deepseek-ai");
+    if (!existsSync(dep)) {
+      check("npm 宿主根可解析", false, "ARMOR2_NPM_ROOT 下没有 node_modules/@deepseek-ai：" + NPM_ROOT);
+      return;
+    }
+    HOST = { kind: "npm", root: NPM_ROOT };
+    check("npm 宿主根可解析", true, NPM_ROOT);
+  } else {
+    try {
+      const asar = openAsar(ASAR);
+      HOST = { kind: "asar", asar };
+      check("宿主 app.asar 可解析", true, `${ASAR} ${asar.buf.length} B`);
+    } catch (error) {
+      check(
+        "宿主 app.asar 可解析",
+        false,
+        (existsSync(ASAR) ? "" : "未找到 app.asar（设置 DSH_APP_ASAR：" + ASAR + "）· ") +
+          String((error && error.message) || error),
+      );
+      return; // 后面全部依赖宿主源码
+    }
   }
 
   /* 1. 服务名：插件按名字取服务，名字错就永远拿不到 */
-  const commandsSrc = asarRead(asar, "dsh/node_modules/@deepseek-ai/dsh-commands/lib/index.js") || "";
+  const commandsSrc = readSrc("dsh/node_modules/@deepseek-ai/dsh-commands/lib/index.js") || "";
   check(
     "commands 服务名仍是 \"commands\"",
     /const name = "commands"/.test(commandsSrc),
@@ -105,7 +158,7 @@ function run() {
   );
 
   /* 2. persona prefix：我们用空串清掉宿主默认人格，schema 必须容许空串 */
-  const personaSrc = asarRead(asar, "dsh/node_modules/@deepseek-ai/dsh-persona/lib/index.js") || "";
+  const personaSrc = readSrc("dsh/node_modules/@deepseek-ai/dsh-persona/lib/index.js") || "";
   check(
     "persona.prefix 类型是 string（空串合法）",
     /prefix:\s*z\.string\(\)/.test(personaSrc),
@@ -124,7 +177,7 @@ function run() {
   ];
   let spSrc = "";
   for (const f of spFiles) {
-    const body = asarRead(asar, f);
+    const body = readSrc(f);
     if (body) spSrc += body;
   }
   check("systemPrompt 包在宿主里存在", spSrc.length > 0, spFiles.join(" | "));
@@ -133,7 +186,7 @@ function run() {
   }
 
   /* 4. webServer.register：/armor2/* 路由靠它（包名是 dsh-host-webserver，服务名由 Service 子类名推出） */
-  const webSrc = asarRead(asar, "dsh/node_modules/@deepseek-ai/dsh-host-webserver/lib/index.js") || "";
+  const webSrc = readSrc("dsh/node_modules/@deepseek-ai/dsh-host-webserver/lib/index.js") || "";
   check("webServer 包在宿主里存在", webSrc.length > 0, "dsh-host-webserver/lib/index.js");
   check(
     "webServer 是 cordis Service 子类（服务名 = webServer）",
@@ -155,19 +208,23 @@ function run() {
   // 宿主实物版本：从 asar 里的 dsh/package.json 读。用来决定 patch 里哪一块生效。
   const hostVersion = (() => {
     try {
-      return JSON.parse(asarRead(asar, "dsh/package.json") || "{}").version || "";
+      return JSON.parse(readSrc("dsh/package.json") || "{}").version || "";
     } catch {
       return "";
     }
   })();
   const activeEntry = /^0\.4\./.test(String(hostVersion)) ? "preset-armor-040" : "preset-armor";
+  // 证据行：读的是哪个宿主、哪一份源码、选了哪块 patch。
+  // 没有这两行，npm 模式与 asar 模式的结果没法区分 —— 上一轮「rc.1 也绿」就是这么来的。
+  notes.push("info  宿主源码 " + (USE_NPM ? "npm:" + NPM_ROOT : "asar:" + ASAR));
+  notes.push("info  宿主版本 " + (hostVersion || "（读不到）") + " · patch 用 " + activeEntry + " 块");
   const myActiveBlock = blockOf(myPatch, activeEntry) || myPatch;
   const names = [...myActiveBlock.matchAll(/name:\s*'([^']+)'/g)].map((m) => m[1])
     .concat([...myActiveBlock.matchAll(/name:\s*"([^"]+)"/g)].map((m) => m[1]))
     .filter((n) => !n.startsWith("@local/") && n !== "cordis:group");
   // 子路径导出（如 dsh-plugin-manager/tools）与包目录同名，比对时取包名
   const pkgOf = (n) => (n.startsWith("@") ? n.split("/").slice(0, 2).join("/") : n.split("/")[0]);
-  const pkgDirs = asarPackageDirs(asar);
+  const pkgDirs = hostPackageDirs();
   const missing = [...new Set(names.map(pkgOf))].filter((n) => !pkgDirs.has(n));
   check(
     "patch 点名的宿主包全部存在",
@@ -176,7 +233,7 @@ function run() {
   );
 
   /* 6. 预设 plugins 列表与宿主 standard 逐 id 一致（不一致预设会被判 BROKEN / 缺工具） */
-  const hostStandard = asarRead(asar, "dsh/node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml") || "";
+  const hostStandard = readSrc("dsh/node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml") || "";
   check("宿主 standard 预设可读", hostStandard.length > 0, "dsh-web-app/presets/standard.patch.yml");
   // 预设 config.plugins 的子项在 YAML 里缩进 10 个空格；顶层 insert 项是 4 个。
   const idsOf = (text) => [...text.matchAll(/^ {10}- id:\s*([A-Za-z0-9._-]+)\s*$/gm)].map((m) => m[1]);

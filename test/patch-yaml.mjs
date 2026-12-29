@@ -112,6 +112,8 @@ export function audit(doc) {
       ["0.3.0-rc.4", false, true],
       ["0.3.0-rc.5", false, true],
       ["0.4.0-alpha.1", true, false],
+      ["0.4.0-alpha.3", true, false],
+      ["0.4.0-rc.1", true, false],
       ["0.4.0", true, false],
       ["0.5.0", true, false],
       ["1.0.0", true, false],

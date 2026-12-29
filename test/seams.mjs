@@ -22,7 +22,8 @@
  */
 
 import { readAsarFile, listAsarEntries } from "../tools/asar-index.mjs";
-import { readFileSync } from "node:fs";
+import { existsSync as existsSeam, readFileSync, readFileSync as readSeam } from "node:fs";
+import { join as joinSeam } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const EXPECTED_TURN_END = ["completed", "aborted", "blocked", "error", "max-tokens", "interrupted", "forked"];
@@ -41,9 +42,24 @@ const SOURCES = {
 const ALLOW_NO_HOST = process.argv.includes("--allow-no-host") || process.env.ARMOR2_ALLOW_NO_HOST === "1";
 
 const problems = [];
+/**
+ * npm 装的宿主（npm i @deepseek-ai/dsh，或临时拉一份新版本树）：
+ * 源码在 <root>/node_modules/@deepseek-ai/<pkg>/src/…，与 asar 内路径同构，只少 /dsh 前缀。
+ * 这样同一份接缝核对能同时跑桌面版（asar）与 CLI 版（npm）。
+ */
+const NPM_ROOT = process.env.ARMOR2_NPM_ROOT || "";
+const USE_NPM = String(process.env.ARMOR2_HOST_SOURCE || "").toLowerCase() === "npm" || NPM_ROOT !== "";
+// npm 模式给错目录必须立刻红：空串会让 join 出盘根路径（\node_modules\…），
+// 于是每条接缝都「找不到源码」，看起来像宿主变了，其实是路径参数错了。
+if (USE_NPM && (!NPM_ROOT || !existsSeam(joinSeam(NPM_ROOT, "node_modules", "@deepseek-ai")))) {
+  console.log("seams :: npm 宿主根不可用：" + JSON.stringify(NPM_ROOT));
+  console.log("        要的是装着 @deepseek-ai/* 的那棵树，例如 …\\host041（其下有 node_modules/@deepseek-ai）。");
+  console.log("\nSEAMS-FAIL（1 项：ARMOR2_NPM_ROOT 指错）");
+  process.exit(1);
+}
 let entries;
 try {
-  entries = await listAsarEntries();
+  entries = USE_NPM ? [] : await listAsarEntries();
 } catch (error) {
   const why = String((error && error.message) || error);
   if (!ALLOW_NO_HOST) {
@@ -60,6 +76,20 @@ try {
 
 const text = {};
 for (const [key, path] of Object.entries(SOURCES)) {
+  if (USE_NPM) {
+    // /dsh/node_modules/<pkg>/src/x.ts → <root>/node_modules/<pkg>/src/x.ts
+    const abs = joinSeam(NPM_ROOT, path.replace(/^\/dsh\//, ""));
+    if (!existsSeam(abs)) {
+      problems.push("npm 宿主里找不到源码：" + path + "（包被改名或结构变了）");
+      continue;
+    }
+    try {
+      text[key] = readSeam(abs, "utf8");
+    } catch (error) {
+      problems.push("npm 宿主源码读不出来：" + path + "（" + String((error && error.message) || error) + "）");
+    }
+    continue;
+  }
   const hit = entries.find((e) => e.path === path);
   if (!hit) {
     problems.push("asar 里找不到宿主源码：" + path + "（包被改名或结构变了）");
@@ -69,7 +99,12 @@ for (const [key, path] of Object.entries(SOURCES)) {
 }
 
 const has = (key, needle, label) => {
-  if (!text[key]) return;
+  // 读不到源码（缺包 / 0 字节 / asar 解析空）不能静默：原来这里直接 return，
+  // 于是「一条都没读到」也会打印 SEAMS-OK —— 打印与退出码互相矛盾。
+  if (!text[key]) {
+    problems.push(label + " 未验证（" + key + " 的宿主源码没读到）");
+    return;
+  }
   if (!text[key].includes(needle)) problems.push(label + " 缺失（源码里找不到：" + needle + "）");
 };
 

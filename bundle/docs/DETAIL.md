@@ -1,6 +1,6 @@
 # 无限N代 — 插件详情与技术细节
 
-版本 `3.22.0`（`REVISION 20261225-genn2-087-matrix-packages`）· 宿主线 7 版 ·
+版本 `3.22.0`（`REVISION 20261225-genn2-087-matrix-packages`）· 宿主线 10 版 ·
 许可 MIT · 仓库 `https://github.com/jingzejingjiang/dsh-infinite-gen-n-030`
 
 本页是「这插件到底往宿主里挂了什么」的逐条账。功能范围看 `README.md`，装与用看
@@ -292,7 +292,7 @@ Console 里 `fetch` 同源可用）。POST body 上限 **8192 B**，超了直接
 
 ## 9. 目录结构与字节
 
-`bundle/` 是唯一源码目录；7 个包都从这里现拷，包内只改 `engines.dsh` 与 `compat.tested`。
+`bundle/` 是唯一源码目录；10 个包都从这里现拷，包内只改 `engines.dsh` 与 `compat.tested`。
 
 | 文件 | 字节 | 作用 |
 |---|---|---|
@@ -504,7 +504,7 @@ Console 里 `fetch` 同源可用）。POST body 上限 **8192 B**，超了直接
 
 ## 15. 边界
 
-- **只在 Windows + 上述 7 版 DSH 上验证**。patch 里 `tool-bash`/`tool-pwsh` 用
+- **只在 Windows + 上述 10 版 DSH 上验证**。patch 里 `tool-bash`/`tool-pwsh` 用
   `!!js process.platform` 二选一，换平台要自己核 roster。
 - **提示词每请求全量发送**：N2 约 38.6 KB（39,555 B）正文；省钱就保持「仅破甲模式」。
 - **切档/切 scope 不回溯**：已开会话的旧 system 消息留到 compaction。

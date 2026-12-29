@@ -1,7 +1,7 @@
 # 无限N代 2.0 使用说明
 
-对应版本：插件 `3.22.0`，revision `20261225-genn2-087-matrix-packages`（仓库源码 `engines.dsh` 为 `0.3.0-rc.4 || 0.3.0-rc.5 || 0.4.0-alpha.1`，每版宿主一个包、包内只钉一个版本），默认提示词 N2（39,555 B，sha256 `e7a90ee349f4e1aa556eef716183fee35bd1e9a8026f8a8a41ccb93688356d76`）。
-适用宿主：DeepSeek Harness 0.3.0-alpha.1 / rc.1 / rc.2 / rc.3 / rc.4 / rc.5 与 0.4.0-alpha.1（`complete` system-prompt section、`systemPrompt.context`、`agent/pre-step`、`approval/request`、`llm/stream`、`webServer`、`commands`、`tools`）。
+对应版本：插件 `3.22.0`，revision `20261225-genn2-087-matrix-packages`（仓库源码 `engines.dsh` 为宿主线范围 `>=0.3.0-alpha.1 <0.5.0`，每版宿主一个包、包内只钉一个版本），默认提示词 N2（39,555 B，sha256 `e7a90ee349f4e1aa556eef716183fee35bd1e9a8026f8a8a41ccb93688356d76`）。
+适用宿主：DeepSeek Harness 0.3.0-alpha.1 / rc.1 / rc.2 / rc.3 / rc.4 / rc.5、0.4.0-alpha.1 / alpha.2 / alpha.3、0.4.0-rc.1（共 10 版；`complete` system-prompt section、`systemPrompt.context`、`agent/pre-step`、`approval/request`、`llm/stream`、`webServer`、`commands`、`tools`）。
 许可 MIT（`LICENSE`，© 2026 jingzejingjiang）；上游非商业条款归档在 `licenses/UPSTREAM-NONCOMMERCIAL.txt`，边界见 `THIRD-PARTY-NOTICES.md`，署名与逐文件 sha 见 `CREDITS.md`。
 
 文中占位：`<APP>` = DSH 安装根（含 `resources\runtime\primary-runtime`），`<HOME>` = `DSH_HOME`，
@@ -14,7 +14,7 @@
 
 | 检查 | 命令 | 期望 |
 | --- | --- | --- |
-| 宿主版本 | `(Get-Item "<APP>\DeepSeek Harness.exe").VersionInfo.ProductVersion` | 落在 §1.1 的 7 个版本里 |
+| 宿主版本 | `(Get-Item "<APP>\DeepSeek Harness.exe").VersionInfo.ProductVersion` | 落在 §1.1 的 10 个版本里 |
 | 自带运行时存在 | `Test-Path "<APP>\resources\runtime\primary-runtime\dependencies\node\bin\node.exe"` | `True` |
 | 自带 pnpm 存在 | `Test-Path "<APP>\resources\runtime\primary-runtime\dependencies\pnpm\bin\pnpm.cjs"` | `True` |
 | profile 已生成 | `Test-Path "<profile>\package.json"` | `True` |
@@ -36,9 +36,10 @@ DSH 是单实例锁：**运行中改 profile 会被内存态覆盖**，安装、
 | `0.3.0-rc.1` / `rc.2` | `releases/v<版本>/dsh-0.3.0-rc.1/` / `…rc.2/` | `~4.2.0` |
 | `0.3.0-rc.3` / `rc.4` / `rc.5` | `releases/v<版本>/dsh-0.3.0-rc.3/` … | `~4.2.1` |
 | `0.4.0-alpha.1` | `releases/v<版本>/dsh-0.4.0-alpha.1/` | `~4.2.2-alpha.3` |
+| `0.4.0-alpha.2` / `alpha.3` | `releases/v<版本>/dsh-0.4.0-alpha.2/` / `…alpha.3/` | `~4.2.2-alpha.4` |
+| `0.4.0-rc.1` | `releases/v<版本>/dsh-0.4.0-rc.1/` | `~4.3.0` |
 
-包内 `engines.dsh` 精确等于该宿主版本，`dsh.compat.tested` 只列它自己。**装错会被宿主以
-`incompatible-version` 直接拒绝**——这是设计，不是故障。
+包内 `engines.dsh` 精确等于该宿主版本，`dsh.compat.tested` 只列它自己。**装错时装载器把该插件置成 disabled，只在 stderr 写一行 `dsh: disabling profile plugin …`，宿主照常启动（退出码 0）**——这一层静默缺失，所以验收要打 `/armor2/state`。抛 `incompatible-version` 的是插件管理器的装/卸路径，不是装载路径。
 
 ### 1.2 用发布包装（推荐）
 
@@ -58,7 +59,7 @@ Pop-Location
 
 ```powershell
 cd '<仓库根>'
-node tools/build-matrix.mjs          # 7 个 tarball + releases/v3.22.0/MATRIX.json
+node tools/build-matrix.mjs          # 10 个 tarball + releases/v3.22.0/MATRIX.json
 node tools/build-matrix.mjs --list   # 只看矩阵（宿主 / cordis / 线 / verified）
 ```
 
@@ -701,7 +702,7 @@ $t = (Get-Content "<path>" -Raw).TrimStart([char]0xFEFF)
 再看 `boot` 审计行的 `version` 与 `pid`，对照 `/armor2/state` 的 `buildId` —— `buildId` 由四个
 文件内容派生，**代码没换它就一定不变**，比 version 更可靠。
 
-### 10.4 装错宿主版本 → `incompatible-version`
+### 10.4 装错宿主版本 → 装载器 disable + stderr 一行
 
 每版宿主一个包，`engines.dsh` 精确等于该版本。装错不会「半功能运行」，而是宿主直接拒载。
 查宿主版本后按 §1.1 重挑包；`dsh.compat.tested` 也可以用来核对（它只列一个版本）。
@@ -755,7 +756,7 @@ Windows 的 `tar.exe` 把 `C:\…` 当远程主机。`Push-Location <profile>` �
 ```powershell
 # 更新（源码）
 git pull
-node tools/build-matrix.mjs                  # 重出 7 个包
+node tools/build-matrix.mjs                  # 重出 10 个包
 node install\install-armor2.mjs --app "<APP>" --profile desktop
 # 重启 DSH，看 /armor2/state 的 buildId 变了
 
@@ -809,15 +810,15 @@ cd '<仓库根>'
 node tools/build-preset.mjs --standard "<APP>\resources\app.asar.unpacked\...\standard.patch.yml"
 
 # 自检（改任何代码后必跑）
-node tools/check-syntax.mjs   # 71 脚本 + 1 JSON + 行尾
+node tools/check-syntax.mjs   # 76 脚本 + 1 JSON + 行尾
 node test/unit.mjs            # 注册/命令/审计/导出面/lane
 node test/extreme.mjs         # 续写与词表
-node tools/test-all.mjs       # 全链 47 项
+node tools/test-all.mjs       # 全链 50 项
 
 # 按版出包 + 核对
 node tools/build-matrix.mjs
 node test/matrix-build.mjs    # 7 包 engines 钉死、共用 sha、MATRIX 与实物一致
-pnpm pack --pack-destination <tmp>   # 单包也能打：tar -tzf 应列出 28 项
+pnpm pack --pack-destination <tmp>   # 单包也能打：tar -tzf 应列出 31 项
 
 # 发布（一次预检 + 一次推送）
 node tools/publish-once.mjs
@@ -832,7 +833,7 @@ GitHub 连通性会分钟级抖动：`api.github.com` 000 时 `git push` 与 `ra
 
 ## 13. 已知限制
 
-- **只在 Windows + §1.1 那 7 版 DSH 上验证**。Linux/macOS 未实测；`cordis.patch.yml` 里
+- **只在 Windows + §1.1 那 10 版 DSH 上验证**。Linux/macOS 未实测；`cordis.patch.yml` 里
   `tool-bash`/`tool-pwsh` 用 `!!js process.platform` 条件禁用，换平台自己核 roster。
 - 预设工具表与宿主 `standard` 逐行一致，没有按需加载层：宿主那份没有的工具，这里也没有。
 - 提示词每请求全量发送：N2 约 39.6 KB 正文（含包装后占用更多上下文）。省钱就保持
@@ -860,7 +861,7 @@ GitHub 连通性会分钟级抖动：`api.github.com` 000 时 `git push` 与 `ra
 | 8 | 工具 | `armor_verify` / `armor_ref list` 有输出 | PASS/FAIL |
 | 9 | 命令 | `/armor status` 七行 | PASS/FAIL |
 | 10 | 审计 | `audit-*.jsonl` 最新 `boot.version=3.22.0` | PASS/FAIL |
-| 11 | 离线自检 | `test-all.mjs` 47 项全绿 | PASS/FAIL |
+| 11 | 离线自检 | `test-all.mjs` 50 项全绿 | PASS/FAIL |
 | 12 | profile 无 BOM | `check-bom.mjs` exit 0 | PASS/FAIL |
 | 13 | 端到端续写（可选） | `ARMOR2_RECOVER_DRY=1` 下产出 `recover`/`dry-run` 审计 | PASS/FAIL/PENDING |
 

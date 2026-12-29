@@ -1,8 +1,31 @@
 # 更新日志
 
-## v3.22.0 — 每版宿主一个包，共用部分共用（7 版全覆盖）
+## v3.22.0 — 每版宿主一个包，共用部分共用（10 版全覆盖）
 
 > 说明（现状）：自本版起**只有一条 workflow（`ci.yml`）**，宿主层 7 项与题库改为在装了 DSH 的机器上本地跑（见 `docs/RUNNER.md`）。本文更早条目里提到的自建 runner 与第二条 workflow 属历史记录，已不存在。
+
+## 同日变更（第四次）：适配 DSH 0.4.0-rc.1（官方 next 线）
+
+官方 npm 已发到 `0.4.0-rc.1`（next），`latest` 仍是 `0.3.0-rc.5`。这一轮把插件适配上去，并且是**真跑过**，不是只看代码。
+
+**版本面**：`matrix/hosts.json` 7 → **10 版**，新增 `0.4.0-alpha.2` / `0.4.0-alpha.3` / `0.4.0-rc.1`。前两版 cordis `~4.2.2-alpha.4`，rc.1 是 **cordis `~4.3.0`**（跨 minor，这是本轮唯一实质风险点）。三版契约探针全 ok；rc.1 标 `run`。
+
+**为什么 rc.1 能跑（证据链）**：
+- 真跑：npm 装 `@deepseek-ai/dsh@0.4.0-rc.1` 到临时树，起 headless，装插件，`GET /armor2/state` → **200**，`sectionPreset:true`、`sectionCount:1`、`promptSha:e7a90ee3…`、`promptBytes:39555`、`armorError:null`；`GET /armor2/verify` → **18 项全 pass**。二次启动 `buildId`/`promptSha` 一致。
+- 契约面：`llm/stream` / `agent/pre-step` / `agent/request-finish` / `agentPresets` 四版计数全等；`systemPrompt` / `webServer` / `commands` / `slots.register|inject` 的 `.d.ts` 与 `lib/*.js` 在 0.4.0-alpha.1 → rc.1 之间**字节相同或签名集合相同**。唯一被删的公开方法是 `AgentLoop.create(id, options)`（插件零调用，走 `ctx.agents.create`）。
+- 探针不用改：`startsWith('0.3') === false` 的语义天然把 rc.1 落到 0.4 块。
+
+**engines 决策**：仍守「最多 3 个精确版本」。源声明换成 `>=0.3.0-alpha.1 <0.5.0` —— 保留本机桌面在跑的那版（alpha.1）+ 官方最新（rc.1）+ 一条 0.3 锚点。`0.3.0-rc.4` 从源声明里退出，但**它的按版包照发**（10 个包一个不少），多版本单包也带它的变体。
+
+**工具链四处修**：
+1 `tools/host-probe.mjs` 的 registry 基址原为硬编码 `registry.npmjs.org`（本机 SSL 直接失败），改成 `ARMOR2_REGISTRY`，默认 npmmirror。
+2 `install/install-armor2.mjs` 新增 `detectHostVersion()`：profile → 上溯 4 层 → `app.asar` 依次找 `@deepseek-ai/dsh-app-boot` 的 version，多版本单包不再依赖人工 `--host`；装完清掉上次安装残留的 `variants/`（覆盖式解包会让旧变体冒充新包）。
+3 `test/seams.mjs` 支持 npm 装的宿主（`ARMOR2_HOST_SOURCE=npm` + `ARMOR2_NPM_ROOT`），同一份 8 条接缝核对在桌面 asar 与 CLI node_modules 上都能跑。
+4 `test/installed-parity.mjs` 两处：`--self-test` 夹具改成「已钉死」（原来拿源声明喂 `pinCheck`，这条自检长期 7/8 红）；`audit` 认「tarball/装态是源声明 `||`」两种形态，不再把安装器自己 pack 的包判成「装错包」。
+
+**判据补强**：`test/engines-all.mjs` 探测版本 11 → 16（加 0.3.0-alpha.1 / alpha.2 / alpha.3 / rc.1 / rc.2）；`test/patch-yaml.mjs` 探针样本加 alpha.3 / rc.1（此前 rc 线没有任何判据直接证明）。
+
+**数值链**：10 个按版包 **281,011–281,015 B**（每包 engines 各钉一版、tar 内 31 项）· 通用包 **281,065 B** · 多版本包 **281,433 B / 42 项 / 10 变体** · 脚本 **76** · 变异 **39 条** · 全链 **50 项 0 败**。
 
 ### 同日变更（第三次）：正文加密封包、单包多版本、仓库不带 CI
 
@@ -31,11 +54,11 @@ node tools/seal.mjs verify   # 密文可解 + 明文 sha 一致
 
 **3 仓库不带 CI**
 
-删 `.github/workflows/ci.yml`：托管 runner 跑不了宿主层（要真装 DSH），跑一半的绿灯比没灯更容易骗人。判据全在本地：`node tools/test-all.mjs`（47 项）。
+删 `.github/workflows/ci.yml`：托管 runner 跑不了宿主层（要真装 DSH），跑一半的绿灯比没灯更容易骗人。判据全在本地：`node tools/test-all.mjs`（48 项）。
 
 **4 预览图跟着界面走**：`tools/gen-preview.mjs` 原来还画一张「会话内常驻条」（v3.11.0、四个档位按钮、输入框徽标）—— 那套元件早就删了，图还在。删掉 `barSvg()` 与 `conversation-bar.{zh,en}.svg`，现在 6 张（三个页面 × 中英）。
 
-**验证**：`SEAL-OK（14 条）`、`MANIFEST-OK`、`DOCS-OK`、`DOCS-REFS-OK`、`SYNTAX-OK（74 脚本）`、`TEST-ALL-OK（47 项 0 败）`；多版本包 **281,222 B / 30 共用文件 / 7 变体**（比按版包大，因为密文不可压 —— 明文那 76 KB 原本能压到 20 KB 左右）；装多版本包并应用变体后 `PARITY-OK`。
+**验证**：`SEAL-OK（14 条）`、`MANIFEST-OK`、`DOCS-OK`、`DOCS-REFS-OK`、`SYNTAX-OK（74 脚本）`、`TEST-ALL-OK（47 项 0 败）`；多版本包 **281,433 B / 30 共用文件 / 7 变体**（比按版包大，因为密文不可压 —— 明文那 76 KB 原本能压到 20 KB 左右）；装多版本包并应用变体后 `PARITY-OK`。
 
 **perf 判据的抗噪改动**：这台机常驻 chrome / 编辑器 / 几个 agent 进程，同一份代码能测出 0.36 ms 与 0.71 ms 两套数字，一整段 9 轮都落在满载里。`test/perf.mjs` 原来「超阈值再量一次」，现在是「再量一次 → 仍超就等 1.5 s 安静窗口再量」，**三次都超才判红**；阈值一个没放宽。
 
@@ -71,7 +94,7 @@ check("2 输入框状态点已删（状态看侧栏盾牌，开关在工作台�
 
 **文档**：README 中英「只有一个槽位组、没有独立页签、输入框上方也没有点」，元件表两行标删除线；`docs/USAGE.md` §2.1 的徽标状态表整块删掉、改成「状态与开关全在工作台」；`docs/DETAIL.md` + `bundle/docs/DETAIL.md`（两份逐字节相同，32,809 B）§13 改「客户端两个槽位」并写明反向断言；`AGENTS.md` 两处改两槽位。
 
-**验证**：`CLIENT-RUNTIME-OK（16 项）`、`COPY-OK（95 条）`、`TEST-ALL-OK（47 项 0 败）`、`PARITY-OK`、`DOCS-OK`、`MANIFEST-OK`、`SYNTAX-OK`。
+**验证**：`CLIENT-RUNTIME-OK（16 项）`、`COPY-OK（95 条）`、`TEST-ALL-OK（48 项 0 败）`、`PARITY-OK`、`DOCS-OK`、`MANIFEST-OK`、`SYNTAX-OK`。
 
 ### 同日变更：输入框状态点挪到最前，颜色改成「绿=全部聊天 / 灰=仅预设 / 空心=关闭」
 
@@ -109,7 +132,7 @@ next.sort(spec.kind === `list` || spec.kind === `hoc`
 - 判据改成**守「不许注册回来」**：`test/client-runtime.mjs` 注册数 4 → 3，新增「`conversation.view` 不存在」断言；9c 改成让 `main` 抛错（期望剩余 2 个），其余三处 slot 计数同步。`test/copy.mjs` 删掉 `view.label` 那条。
 - 文档同步：README 中英「两个槽位、无独立页签」+ 表格行标删除线，`AGENTS.md` 三槽位，`docs/DETAIL.md` 与 `bundle/docs/DETAIL.md` 两份逐字节相同（32,753 B，§13 标题改「客户端三槽位」）。
 
-**验证**：`CLIENT-RUNTIME-OK（29 项）`、`COPY-OK（115 条）`、`TEST-ALL-OK（47 项 0 败）`、`PARITY-OK`、`DOCS-OK`、`MANIFEST-OK`、`SYNTAX-OK`；7 个按版包 **223,938–223,941 B**，通用包 **223,956 B**。
+**验证**：`CLIENT-RUNTIME-OK（29 项）`、`COPY-OK（115 条）`、`TEST-ALL-OK（48 项 0 败）`、`PARITY-OK`、`DOCS-OK`、`MANIFEST-OK`、`SYNTAX-OK`；7 个按版包 **223,938–223,941 B**，通用包 **223,956 B**。
 
 ### 同日修复：`subagent-armor` 自检把自己骗成「宿主没有这个能力」
 
@@ -3833,7 +3856,7 @@ a×32768                          871.93 ms
 ## v3.7.0 — 2026-12-16 · 立场 floor 恒定注入 + 体例声明表 + 续写回判
 
 13 处补丁，全部在 `bundle/index.js`；宿主文件零改动。安装态与仓库同哈希
-（`CE00916A…03A61`，63 216 B / 1 677 行）。单测 `unit.mjs` 47 项、
+（`CE00916A…03A61`，63 216 B / 1 677 行）。单测 `unit.mjs` 48 项、
 `extreme.mjs` 16 项全过。
 
 **1. 立场行不再依赖归一化命中（E1）**

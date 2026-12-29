@@ -16,12 +16,20 @@
  * 用法：node test/stance-order.mjs [index.js 路径]
  */
 
-import { mkdtempSync, mkdirSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const home = mkdtempSync(join(tmpdir(), "armor2-stance-"));
+// 跑完就删：这类判据每次都会造一个假 HOME，不清就在 %TEMP% 里堆成几百个目录。
+process.on("exit", () => {
+  try {
+    rmSync(home, { recursive: true, force: true });
+  } catch {
+    /* 删不掉不影响结论 */
+  }
+});
 mkdirSync(join(home, "state"), { recursive: true });
 process.env.DSH_HOME = home;
 

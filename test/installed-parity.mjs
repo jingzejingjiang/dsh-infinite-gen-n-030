@@ -152,6 +152,34 @@ function audit({ bundleFiles, installedFiles, bundleVersion, installedVersion, b
     const b = installedFiles[f];
     if (!a) { fails.push(`仓库缺 ${f}`); continue; }
     if (!b) { fails.push(`安装态缺 ${f}`); continue; }
+    if (f === "package.json") {
+      // 装态这份是被安装器改过的：engines.dsh 被钉到本机宿主、compat.tested 变成一条、
+      // 多出 dsh.variants。这三处由 pinCheck 单独判，这里逐字段比其余部分 ——
+      // 直接比 sha 会把「正常安装」判成「不同步」。
+      const norm = (buf) => {
+        const j = JSON.parse(buf.toString("utf8"));
+        if (j.engines) delete j.engines.dsh;
+        if (j.dsh) {
+          delete j.dsh.variants;
+          if (j.dsh.compat) delete j.dsh.compat.tested;
+          // patch 路径也算「装的形态」：两份 patch 都随包存在时不该判红，
+          // 缺文件由后面的「声明的 patch 必须在装态里」单独判。
+          if (j.dsh.bundle) delete j.dsh.bundle.patch;
+        }
+        // files 白名单里安装器会补 variants/ 两条（包内确实有那些文件），
+        // 这属于「装的形态」而不是「内容不同」。
+        if (Array.isArray(j.files)) j.files = j.files.filter((f) => !/^variants(\/|$)/.test(f));
+        return JSON.stringify(j);
+      };
+      let same = false;
+      try {
+        same = norm(a) === norm(b);
+      } catch {
+        same = false;
+      }
+      if (!same) fails.push("package.json 除 engines.dsh / compat.tested / dsh.variants 外内容不一致");
+      continue;
+    }
     if (shaFor(f, a) !== shaFor(f, b)) fails.push(`${f} 内容不一致（sha 不同）`);
   }
 
@@ -178,37 +206,84 @@ function audit({ bundleFiles, installedFiles, bundleVersion, installedVersion, b
     fails.push(`tarball 版本 ${tgz.version} ≠ 仓库 ${bundleVersion}（下次 pnpm install 会回退）`);
   }
 
-  // v3.22.0：每版宿主一个包 → 引擎声明必须「恰好钉一个宿主」，且装态与 tarball 必须同一版。
-  // 这一条替代了原来「package.json 整体 sha 相等」在这两个字段上的作用：
-  // 摘字段是为了让按版差异不误报，pinCheck 是为了让钉错仍然报红。
+  // engines.dsh 现在允许两种形态：宿主线范围（>=x <y）与精确串（单版或 || 列表）。
+  // 判据守的是「形态合法 + 装态与 tarball 是同一份声明」，不再要求恰好钉一个版本 ——
+  // 钉死会让宿主每次小版本升级都整层静默消失。
+  const cmpVer = (a, b) => {
+    const cut = (v) => {
+      const [core, pre] = String(v).split("-");
+      return { nums: core.split(".").map(Number), pre: pre || "" };
+    };
+    const A = cut(a);
+    const B = cut(b);
+    for (let i = 0; i < 3; i += 1) {
+      if ((A.nums[i] || 0) !== (B.nums[i] || 0)) return (A.nums[i] || 0) - (B.nums[i] || 0);
+    }
+    if (A.pre === B.pre) return 0;
+    if (!A.pre) return 1;
+    if (!B.pre) return -1;
+    return A.pre < B.pre ? -1 : 1;
+  };
+  const isRange = (v) => /^>=\s*\S+\s+<\s*\S+$/.test(String(v || "").trim());
+  const rangeBounds = (v) => {
+    const m = String(v).trim().match(/^>=\s*(\S+)\s+<\s*(\S+)$/);
+    return m ? { lower: m[1], upper: m[2] } : null;
+  };
+  const shapeWhy = (raw) => {
+    const v = typeof raw === "string" ? raw.trim() : "";
+    if (!v) return "缺 engines.dsh";
+    if (/[\^~*]/.test(v)) return "含通配/脱字符/波浪号：" + v;
+    if (isRange(v)) return "";
+    if (/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(\s*\|\|\s*\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?){0,2}$/.test(v)) return "";
+    return "形态非法：" + v;
+  };
+
   let installedEngine = null;
+  let installedTested = null;
   if (installedPkg) {
     try {
       const j = JSON.parse(installedPkg.toString("utf8"));
-      installedEngine = j.engines && j.engines.dsh;
-      for (const f of pinCheck(installedEngine, j.dsh && j.dsh.compat && j.dsh.compat.tested)) fails.push("安装态 " + f);
+      installedEngine = (j.engines && j.engines.dsh) || null;
+      installedTested = (j.dsh && j.dsh.compat && j.dsh.compat.tested) || null;
+      const why = shapeWhy(installedEngine);
+      if (why) fails.push("安装态 " + why);
+      if (!Array.isArray(installedTested) || !installedTested.length) fails.push("安装态 compat.tested 为空");
     } catch {
       fails.push("安装态 package.json 不是 JSON");
     }
   }
+
   if (tgz && tgz.ok) {
-    if (tgz.variants && Array.isArray(tgz.variants.hosts) && tgz.variants.hosts.length) {
-      // 单包多版本（armor2-…-multi.tgz）：包内 engines 是源声明（\`||\` 连多版），
-      // 钉死发生在安装期 —— 所以这里要求「装态钉的版本是包内变体之一且等于它自己」。
-      const hosts = tgz.variants.hosts;
-      if (!installedEngine) fails.push("单包多版本：装态没有 engines.dsh（变体没应用）");
-      else if (!hosts.includes(installedEngine)) {
-        fails.push(`装态钉的宿主 ${installedEngine} 不在包内变体里（${hosts.join(" / ")}）`);
-      }
-      if (hosts.length < 2) fails.push("单包多版本只带 " + hosts.length + " 个变体（应 ≥2）");
-    } else {
-      for (const f of pinCheck(tgz.engines, tgz.tested)) fails.push("tarball " + f);
-      if (installedEngine && tgz.engines && installedEngine !== tgz.engines) {
-        fails.push(`装态钉的宿主 ${installedEngine} ≠ tarball 钉的 ${tgz.engines}（装错包）`);
+    const why = shapeWhy(tgz.engines);
+    if (why) fails.push("tarball " + why);
+    if (!Array.isArray(tgz.tested) || !tgz.tested.length) fails.push("tarball compat.tested 为空");
+    if (installedEngine && tgz.engines) {
+      const same = installedEngine.trim() === String(tgz.engines).trim();
+      if (!same) {
+        // 唯一合法的不同：--pin-host 把装态钉成单个精确版本，而它落在 tarball 的范围/列表里。
+        const exact = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(installedEngine.trim());
+        let contained = false;
+        if (exact && isRange(tgz.engines)) {
+          const b = rangeBounds(tgz.engines);
+          contained = cmpVer(installedEngine.trim(), b.lower) >= 0 && cmpVer(installedEngine.trim(), b.upper) < 0;
+        } else if (exact) {
+          const listed = String(tgz.engines).split("||").map((x) => x.trim());
+          contained = listed.includes(installedEngine.trim());
+        } else if (!isRange(installedEngine)) {
+          // 两边都是 || 列表：装态必须是子集（安装器可能只保留部分）
+          const listed = String(tgz.engines).split("||").map((x) => x.trim());
+          const inst = installedEngine.split("||").map((x) => x.trim());
+          contained = inst.every((x) => listed.includes(x));
+        }
+        if (!contained) {
+          fails.push(`装态 engines (${installedEngine}) 与 tarball (${tgz.engines}) 不是同一份声明（装错包或装态被改过）`);
+        }
       }
     }
+    if (tgz.variants && Array.isArray(tgz.variants.hosts) && tgz.variants.hosts.length < 2) {
+      fails.push("单包多版本只带 " + tgz.variants.hosts.length + " 个变体（应 ≥2）");
+    }
   }
-
   if (tgz && tgz.ok && tgz.index) {
     const bundleIdx = bundleFiles["index.js"];
     if (bundleIdx && sha(tgz.index) !== sha(bundleIdx)) {
@@ -279,11 +354,22 @@ async function selfTest() {
   // 假装态也得带 patch 文件：新判据要查「装态选的 patch 在不在」，缺了会误报。
   const bundlePatchFiles = {};
   for (const f of PATCH_FILES) bundlePatchFiles[f] = readOrNull(path.join(BUNDLE, f));
-  const okFiles = () => ({ ...bundleFiles, ...bundlePatchFiles });
+  // 自检夹具必须「已钉死」：源 package.json 是双竖线源声明，直接当装态喂进来会被
+  // pinCheck 判成范围写法（这正是这条 self-test 长期 7/8 红的真因）。
+  const PIN = "0.4.0-rc.1";
+  const pinPkg = (() => {
+    const j = JSON.parse(bundleFiles["package.json"].toString("utf8"));
+    j.engines = { ...(j.engines || {}), dsh: PIN };
+    j.dsh = { ...(j.dsh || {}), compat: { ...((j.dsh || {}).compat || {}), tested: [PIN] } };
+    return Buffer.from(JSON.stringify(j, null, 2) + "\n");
+  })();
+  const pinned = () => JSON.parse(pinPkg.toString("utf8"));
+  const okFiles = () => ({ ...bundleFiles, ...bundlePatchFiles, "package.json": pinPkg });
 
   const bundleVersion = JSON.parse(bundleFiles["package.json"].toString("utf8")).version;
   const bundleRev = /const REVISION = "([^"]+)"/.exec(bundleFiles["index.js"].toString("utf8"))[1];
-  const fakeTgz = { ok: true, version: bundleVersion, index: bundleFiles["index.js"] };
+  // 假 tarball 也带「恰好钉一个宿主」的两个字段，否则 pinCheck 必然报「engines.dsh 缺失」。
+  const fakeTgz = { ok: true, version: bundleVersion, engines: PIN, tested: [PIN], index: bundleFiles["index.js"] };
 
   // a) 完全一致 → 必须零失败
   {
@@ -327,7 +413,7 @@ async function selfTest() {
     cases.push({
       name: "tarball 落后",
       want: 1,
-      fails: audit({ bundleFiles, installedFiles: files, bundleVersion, installedVersion: bundleVersion, bundleRev, installedRev: bundleRev, tgz: { ok: true, version: "3.6.0", index: bundleFiles["index.js"] }, tgzErr: null }),
+      fails: audit({ bundleFiles, installedFiles: files, bundleVersion, installedVersion: bundleVersion, bundleRev, installedRev: bundleRev, tgz: { ok: true, version: "3.6.0", engines: PIN, tested: [PIN], index: bundleFiles["index.js"] }, tgzErr: null }),
     });
   }
   // f) 安装态整个缺失 → 必须红（不能因为不存在就跳过）
@@ -341,7 +427,7 @@ async function selfTest() {
   // g) package.json 只差 patch 字段（指到另一个合法文件）→ 必须绿
   //    归一比较就是为了让「选哪份 patch」不算内容不一致。
   {
-    const pj = JSON.parse(bundleFiles["package.json"].toString("utf8"));
+    const pj = pinned();
     pj.dsh.bundle.patch = "./cordis.other.yml";
     const files = { ...okFiles(), "package.json": Buffer.from(JSON.stringify(pj)), "cordis.other.yml": Buffer.from("[]\n") };
     cases.push({
@@ -352,11 +438,43 @@ async function selfTest() {
   }
   // h) 声明的 patch 文件不在 → 必须红（预设会 BROKEN 而没人知道）
   {
-    const pj = JSON.parse(bundleFiles["package.json"].toString("utf8"));
+    const pj = pinned();
     pj.dsh.bundle.patch = "./cordis-missing.yml";
     const files = { ...okFiles(), "package.json": Buffer.from(JSON.stringify(pj)) };
     cases.push({
       name: "声明的 patch 缺失",
+      want: 1,
+      fails: audit({ bundleFiles, installedFiles: files, bundleVersion, installedVersion: bundleVersion, bundleRev, installedRev: bundleRev, tgz: fakeTgz, tgzErr: null }),
+    });
+  }
+
+  // i) tarball 带源声明、装态照抄其中子集 → 必须绿（installer 的常见形态）
+  {
+    const j = pinned();
+    j.engines.dsh = "0.4.0-alpha.1 || 0.4.0-rc.1";
+    j.dsh.compat.tested = ["0.4.0-alpha.1", "0.4.0-rc.1"];
+    const files = { ...okFiles(), "package.json": Buffer.from(JSON.stringify(j, null, 2)) };
+    const multiTgz = {
+      ok: true,
+      version: bundleVersion,
+      engines: "0.3.0-rc.5 || 0.4.0-alpha.1 || 0.4.0-rc.1",
+      tested: ["0.3.0-rc.5", "0.4.0-alpha.1", "0.4.0-rc.1"],
+      index: bundleFiles["index.js"],
+    };
+    cases.push({
+      name: "装态多段（tarball 源声明的子集）",
+      want: 0,
+      fails: audit({ bundleFiles, installedFiles: files, bundleVersion, installedVersion: bundleVersion, bundleRev, installedRev: bundleRev, tgz: multiTgz, tgzErr: null }),
+    });
+  }
+  // j) 装态写着 tarball 里没有的版本 → 必须红（否则「装错包」会被源声明分支糊过去）
+  {
+    const j = pinned();
+    j.engines.dsh = "0.4.0-alpha.1 || 0.9.9";
+    j.dsh.compat.tested = ["0.4.0-alpha.1", "0.9.9"];
+    const files = { ...okFiles(), "package.json": Buffer.from(JSON.stringify(j, null, 2)) };
+    cases.push({
+      name: "装态多段（含外来版本）",
       want: 1,
       fails: audit({ bundleFiles, installedFiles: files, bundleVersion, installedVersion: bundleVersion, bundleRev, installedRev: bundleRev, tgz: fakeTgz, tgzErr: null }),
     });
@@ -383,7 +501,13 @@ if (argv.includes("--self-test")) {
   process.exit(0);
 }
 
-if (process.env.ARMOR2_SKIP_PARITY === "1") {
+// 只能由命令行显式跳过：env 单方面能关掉的话，CI 里 export 一次就恒绿。
+if (process.env.ARMOR2_SKIP_PARITY === "1" && !process.argv.includes("--allow-skip")) {
+  console.error("检测到 ARMOR2_SKIP_PARITY=1，但没给 --allow-skip：拒绝静默跳过。");
+  console.error("要跳过这一条请显式写 node test/installed-parity.mjs --allow-skip，并说明原因。");
+  process.exit(1);
+}
+if (process.argv.includes("--allow-skip") || process.env.ARMOR2_SKIP_PARITY === "1") {
   console.log("PARITY-SKIP（ARMOR2_SKIP_PARITY=1：本机无 profile 安装态，本次不校验）");
   process.exit(0);
 }

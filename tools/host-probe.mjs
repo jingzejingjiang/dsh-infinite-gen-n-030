@@ -50,7 +50,8 @@ const OPTIONAL = ["agent/request-finish", "agentPresets", "commands"];
 async function fetchJson(url) {
   for (let i = 0; i < 5; i += 1) {
     try {
-      const r = await fetch(url);
+      // 没有超时的 fetch 会让一次镜像抖动把整轮探测挂住，之后写出来的表是半成品。
+      const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
       if (r.ok) return await r.json();
       if (r.status === 404) return null;
     } catch {
@@ -75,9 +76,12 @@ function walk(dir, out = []) {
 
 /** 包版本表缓存（一份 1–5 MB，逐版复用）。 */
 const regCache = new Map();
+// registry 基址可覆盖：registry.npmjs.org 在部分网络里 SSL 直接失败（实测这台机），
+// npmmirror 有同一份版本表与 time 字段。ARMOR2_REGISTRY 可指内网镜像。
+const REGISTRY = (process.env.ARMOR2_REGISTRY || "https://registry.npmmirror.com").replace(/\/$/, "");
 async function registryOf(pkg) {
   if (regCache.has(pkg)) return regCache.get(pkg);
-  const doc = await fetchJson("https://registry.npmjs.org/" + pkg.replace("/", "%2F"));
+  const doc = await fetchJson(REGISTRY + "/" + pkg.replace("/", "%2F"));
   regCache.set(pkg, doc);
   return doc;
 }
@@ -124,13 +128,17 @@ if (!targets.length) {
 }
 
 const results = [];
+/** 因为 registry/网络没探成的版本：不许覆盖旧结论，也不许据此改 hosts.json。 */
+const registryFailures = [];
 for (const entry of targets) {
   process.stdout.write("probe " + entry.host.padEnd(14));
   const hostDoc = await registryOf("@deepseek-ai/dsh");
   const hostTime = hostDoc && hostDoc.time && hostDoc.time[entry.host];
   if (!hostTime) {
-    console.log("  FAIL 拿不到该版本的发布时间（registry）");
-    results.push({ host: entry.host, ok: false, why: "no-publish-time" });
+    // 与「宿主真的缺 CORE」区分开：这是探测没成功，不能覆盖上一次的结论。
+    console.log("  FAIL 拿不到该版本的发布时间（registry 或网络）");
+    results.push({ host: entry.host, ok: false, why: "registry" });
+    registryFailures.push(entry.host);
     continue;
   }
   const perPackage = {};
@@ -178,17 +186,42 @@ if (existsSync(PROBE)) {
   }
 }
 const merged = new Map((prev.versions || []).map((v) => [v.host, v]));
-for (const r of results) merged.set(r.host, r);
+// 只有真正探到的结论才写回：一次网络抖动不该把 10 版都写成 ok:false。
+for (const r of results) {
+  if (r.why === "registry") continue;
+  merged.set(r.host, r);
+}
+const versions = [...merged.values()].sort((a, b) => a.host.localeCompare(b.host, "en"));
 const doc = {
-  $comment: "node tools/host-probe.mjs 生成。CORE 全部在归属包里出现过才算 ok；ok 的版本才允许 hosts.json 标 static。",
+  $comment:
+    "node tools/host-probe.mjs 生成。CORE 全部在归属包里出现过才算 ok；ok 的版本才允许 hosts.json 标 static。" +
+    "hosts 取自 matrix/hosts.json（不是历史并集）；registry 与 generatedAt 只在这一版结论变化时更新。",
+  // provenance：换 registry 之后这张表要能自证来源与时间，否则「镜像少了版本」无法追。
+  // generatedAt 只在结论真的变了才动 —— 否则每跑一次 probe.json 都 dirty，判据与提交全是噪声。
+  generatedAt:
+    prev.registry === REGISTRY && JSON.stringify(prev.versions || []) === JSON.stringify(versions) && prev.generatedAt
+      ? prev.generatedAt
+      : new Date().toISOString(),
+  registry: REGISTRY,
+  // 宿主清单以矩阵为准：prev 里可能还留着已经从 hosts.json 删掉的版本。
+  hosts: matrix.versions.map((v) => v.host).sort((a, b) => a.localeCompare(b, "en")),
   owner: OWNER,
   core: CORE,
   optional: OPTIONAL,
-  versions: [...merged.values()].sort((a, b) => a.host.localeCompare(b.host, "en")),
+  versions,
 };
-writeFileSync(PROBE, JSON.stringify(doc, null, 2) + "\n", "utf8");
+if (JSON.stringify(prev) !== JSON.stringify(doc)) {
+  writeFileSync(PROBE, JSON.stringify(doc, null, 2) + "\n", "utf8");
+}
 
 if (argv.includes("--update-matrix")) {
+  if (registryFailures.length) {
+    console.error(
+      "\n拒绝 --update-matrix：" + registryFailures.join(", ") + " 因为 registry/网络没探成。" +
+        "这条命令会按探测结果改 hosts.json 的 verified，拿半成品表改矩阵等于让网络抖动改写兼容声明。",
+    );
+    process.exit(1);
+  }
   let changed = 0;
   for (const v of matrix.versions) {
     const p = doc.versions.find((x) => x.host === v.host);

@@ -11,11 +11,19 @@
 // 用法：node test/extreme.mjs
 
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const home = mkdtempSync(join(tmpdir(), "armor2-extreme-"));
+// 跑完就删：这类判据每次都会造一个假 HOME，不清就在 %TEMP% 里堆成几百个目录。
+process.on("exit", () => {
+  try {
+    rmSync(home, { recursive: true, force: true });
+  } catch {
+    /* 删不掉不影响结论 */
+  }
+});
 mkdirSync(join(home, "state"), { recursive: true });
 writeFileSync(join(home, ".dsh-infinite-gen-n.json"), JSON.stringify({ scope: "global" }), "utf8");
 process.env.DSH_HOME = home;

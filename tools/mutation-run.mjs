@@ -263,7 +263,12 @@ const MUTATIONS = [
     name: "engines-removed",
     why: "宿主版本声明被删（装载器无从判断，换宿主时会静默缺功能）",
     file: "bundle/package.json",
-    find: '  "engines": {\n    "dsh": "0.3.0-rc.4 || 0.3.0-rc.5 || 0.4.0-alpha.1"\n  },\n',
+    // 锚点从当前文件里现取。写死版本串的话，每次改 engines 都得手工同步两处锚点，
+    // 忘一次就是「锚点未命中」——守护静默失效，而链上照样绿。
+    find: (src) => {
+      const m = src.match(/ {2}"engines": \{\n {4}"dsh": "[^"]+"\n {2}\},\n/);
+      return m ? m[0] : "";
+    },
     replace: "",
     suites: ["manifest"],
   },
@@ -271,9 +276,34 @@ const MUTATIONS = [
     name: "engines-widened",
     why: "engines.dsh 从精确版本改回通配（一宿主一版本的约定被破坏，任何版本都能装）",
     file: "bundle/package.json",
-    find: '"dsh": "0.3.0-rc.4 || 0.3.0-rc.5 || 0.4.0-alpha.1"',
+    find: (src) => {
+      const m = src.match(/"dsh": "[^"]+"/);
+      return m ? m[0] : "";
+    },
     replace: '"dsh": "*"',
     suites: ["engines-all"],
+  },
+  {
+    name: "engines-phantom-host",
+    why: "engines.dsh 里塞一个矩阵里不存在的宿主（探针永远拒绝它，装机时也没人命中）",
+    file: "bundle/package.json",
+    find: (src) => {
+      const m = src.match(/"dsh": "[^"]+"/);
+      return m ? m[0] : "";
+    },
+    replace: (needle) => needle.replace(/"$/, " || 0.4.0-rc.99\""),
+    suites: ["engines-all"],
+  },
+  {
+    name: "docs-shared-count-off",
+    why: "文档里的共用文件数 +1（计数漂一格；旧判据只看文件存在，数字随便改都绿）",
+    file: "README.md",
+    find: (src) => {
+      const m = src.match(/\d+ 个共用文件/);
+      return m ? m[0] : "";
+    },
+    replace: (needle) => needle.replace(/\d+/, (d) => String(Number(d) + 1)),
+    suites: ["docs-counts"],
   },
   {
     name: "tier-off-inject",
@@ -338,17 +368,46 @@ for (const rel of new Set(list.map((m) => m.file || "bundle/index.js"))) {
 }
 const rows = [];
 const work = mkdtempSync(join(tmpdir(), "armor2-mutation-"));
+
+/**
+ * Ctrl-C / kill / 关窗口也必须把工作树还原：变异态留在盘上，后面每一条判据
+ * 都是对着坏文件跑，而人只会看到「怎么突然全红了」。finally 挡不住 SIGINT。
+ */
+const restoreAll = () => {
+  for (const [rel, buf] of pristine) {
+    try {
+      writeFileSync(join(ROOT, rel), buf);
+    } catch {
+      /* 还原失败也要继续还原其余文件 */
+    }
+  }
+  try {
+    if (existsSync(LOCK)) unlinkSync(LOCK);
+  } catch {
+    /* 锁删不掉不影响还原 */
+  }
+};
+for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+  process.on(sig, () => {
+    restoreAll();
+    console.error("\nmutation-run :: 收到 " + sig + "，已还原 " + pristine.size + " 个文件");
+    process.exit(130);
+  });
+}
 for (const [rel, buf] of pristine) writeFileSync(join(work, rel.replace(/[\\/]/g, "_") + ".orig"), buf);
 
 try {
   for (const m of list) {
     const rel = m.file || "bundle/index.js";
     const src = pristine.get(rel).toString("utf8");
-    if (!src.includes(m.find)) {
+    // find 可以是字符串，也可以是 (src) => 片段：写死的锚点会随源码漂走。
+    const needle = typeof m.find === "function" ? m.find(src) : m.find;
+    if (!needle || !src.includes(needle)) {
       rows.push({ ...m, file: rel, applied: false });
       continue;
     }
-    writeFileSync(join(ROOT, rel), src.replace(m.find, m.replace), "utf8");
+    const repl = typeof m.replace === "function" ? m.replace(needle, src) : m.replace;
+    writeFileSync(join(ROOT, rel), src.replace(needle, repl), "utf8");
     const results = m.suites.map((s) => {
       const r = spawnSync(process.execPath, [join(ROOT, `test/${s}.mjs`)], { cwd: ROOT, stdio: "ignore" });
       return { suite: s, code: r.status };
@@ -362,6 +421,14 @@ try {
 }
 
 const bad = [...pristine.keys()].filter((rel) => sha(readFileSync(join(ROOT, rel))) !== pristineSha.get(rel));
+// 还原成功就把临时目录（内含 .orig 备份）清掉：不清的话每次跑都在 %TEMP% 留一堆。
+if (!bad.length) {
+  try {
+    rmSync(work, { recursive: true, force: true });
+  } catch {
+    /* 清不掉不影响结论 */
+  }
+}
 console.log("mutation-run :: 还原校验 " + (bad.length === 0 ? "OK（" + pristine.size + " 个文件 sha 均一致）" : "FAIL（不一致：" + bad.join(",") + "；原件在 " + work + "）"));
 console.log("");
 console.log("| 变异 | 文件 | 意图 | 跑的自检 | 抓到 |");

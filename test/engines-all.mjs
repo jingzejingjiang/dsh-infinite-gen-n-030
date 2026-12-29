@@ -40,6 +40,7 @@ const ASAR = process.env.ARMOR2_DSH_ASAR || resolveAsar();
 const PROBE_VERSIONS = [
   "0.1.0",
   "0.2.9",
+  "0.3.0-alpha.1",
   "0.3.0-rc.1",
   "0.3.0-rc.2",
   "0.3.0-rc.3",
@@ -47,6 +48,10 @@ const PROBE_VERSIONS = [
   "0.3.0-rc.5",
   "0.3.0",
   "0.4.0-alpha.1",
+  "0.4.0-alpha.2",
+  "0.4.0-alpha.3",
+  "0.4.0-rc.1",
+  "0.4.0-rc.2",
   "0.4.0",
   "1.0.0",
 ];
@@ -66,16 +71,30 @@ const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
  *
  * 返回拆出来的版本数组；不合法返回 null。
  */
+// 注意：这个上限只约束 bundle/package.json 的**源声明**（一宿主一线、最多三版、都得真跑过）。
+// 多版本单包与安装器打出来的包不受它限制：它们的 engines.dsh 必须覆盖全部变体（当前 10 个），
+// 因为装载器在变体合并之前就判 engines —— 少写一条，那个宿主的变体就永远用不上。
 export const MAX_ENGINES_VERSIONS = 3;
 
-function parseEngines(engines) {
-  const parts = String(engines)
+/**
+ * 两种合法形态：
+ *   宿主线范围  ">=0.3.0-rc.5 <0.5.0"      上下端点都必须是精确版本
+ *   精确串      "0.3.0-rc.5 || 0.4.0-rc.1"  （不超过 MAX_ENGINES_VERSIONS 条）
+ * 通配星号、脱字符、波浪号、单边开区间一律拒。
+ */
+const RANGE = /^>=\s*(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\s+<\s*(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/;
+
+function parseDeclared(engines) {
+  const raw = String(engines).trim();
+  const r = raw.match(RANGE);
+  if (r) return { kind: "range", text: raw, lower: r[1], upper: r[2] };
+  const parts = raw
     .split("||")
-    .map((s) => s.trim())
+    .map((x) => x.trim())
     .filter(Boolean);
   if (parts.length === 0 || parts.length > MAX_ENGINES_VERSIONS) return null;
   for (const p of parts) if (!EXACT_VERSION.test(p)) return null;
-  return parts;
+  return { kind: "exact", text: raw, listed: parts };
 }
 
 /** 宿主实物版本：app.asar 里 dsh-base 的 package.json。每次真读，不走缓存。 */
@@ -150,8 +169,11 @@ async function loadHostSemver() {
   }
 }
 
-/** 纯函数判据：给 manifest、semver、宿主版本，返回失败项。self-test 直接喂假 manifest。 */
-function audit(manifest, semver, hostVersion) {
+/**
+ * 纯函数判据：给 manifest、semver、宿主版本、矩阵宿主清单，返回失败项。
+ * self-test 直接喂假 manifest / 假宿主清单。
+ */
+function audit(manifest, semver, hostVersion, hosts = []) {
   const fails = [];
   const engines = manifest.engines && manifest.engines.dsh;
 
@@ -163,14 +185,46 @@ function audit(manifest, semver, hostVersion) {
     fails.push('engines.dsh 是空串：宿主前置 range.trim() !== "" 判 unmet，等于全部拒绝');
     return fails;
   }
-  const listed = parseEngines(engines);
-  if (!listed) {
+  const decl = parseDeclared(engines);
+  if (!decl) {
     fails.push(
-      `engines.dsh = "${engines}" 形态非法：只接受「x.y.z[-pre]」或「x.y.z[-pre] || x.y.z[-pre]」` +
-        `（最多两个精确版本），不写 * / ^ / ~ / 开区间 / 三版本以上`
+      `engines.dsh = "${engines}" 形态非法：只接受「>=x.y.z[-pre] <a.b.c」（宿主线范围，两端都精确版）` +
+        `或「x.y.z[-pre] || x.y.z[-pre]」（不超过 ${MAX_ENGINES_VERSIONS} 条精确版）；不写星号/脱字符/波浪号/单边开区间`,
     );
     return fails;
   }
+  const compat = manifest.dsh && manifest.dsh.compat;
+  const sat = (v) => {
+    try {
+      return semver.satisfies(v, engines, { includePrerelease: true });
+    } catch (e) {
+      fails.push(`semver.satisfies("${v}", "${engines}") 抛错：${e.message}`);
+      return false;
+    }
+  };
+
+  if (decl.kind === "range") {
+    // 范围形态：宿主实物、矩阵每一版都必须落在范围内；下一条宿主线必须被拒。
+    if (!compat || compat.policy !== "host-line") fails.push('宿主线范围形态下 dsh.compat.policy 必须是 "host-line"');
+    if (hostVersion && !sat(hostVersion)) {
+      fails.push(`宿主实物 ${hostVersion} 不满足 "${engines}"：装上去会被装载器 disable`);
+    }
+    for (const h of hosts) if (!sat(h)) fails.push(`matrix 里的 ${h} 不满足 "${engines}"（按版包/变体会装不上）`);
+    for (const v of ["0.5.0", "1.0.0"]) {
+      if (sat(v)) fails.push(`"${engines}" 漏宽到下一线：${v} 也满足（跨 minor 的 cordis 契约面没验证过）`);
+    }
+    if (!Array.isArray(compat && compat.tested) || !compat.tested.length) {
+      fails.push("dsh.compat.tested 必须是数组且至少一条（实测清单是范围的依据）");
+    } else {
+      const outside = compat.tested.filter((v) => !sat(v));
+      if (outside.length) fails.push(`compat.tested 里有不满足范围的版本：${outside.join(", ")}`);
+      const phantom = compat.tested.filter((v) => hosts.length && !hosts.includes(v));
+      if (phantom.length) fails.push(`compat.tested 里有矩阵外版本：${phantom.join(", ")}`);
+    }
+    return fails;
+  }
+
+  const listed = decl.listed;
 
   // 自满足：逐个列出的版本去 satisfy 整条 range。
   // 注意不能写 satisfies(engines, engines) —— semver 的 || 是 OR，把整串当版本号喂进
@@ -186,6 +240,22 @@ function audit(manifest, semver, hostVersion) {
     if (!ok) fails.push(`engines.dsh = "${engines}" 里列出的 "${v}" 自己都不满足（宿主会拒绝加载）`);
   }
 
+  // 幽灵版本：声明里写一个从不存在的宿主（如 0.4.0-rc.99），探针表里没有它 → 上面那圈
+  // 「其余探测版本全被拒」照样全绿，而装机时永远不会有人命中这一项。
+  // 所以声明必须与 matrix/hosts.json 对表 —— 那才是「这台机器上真能装上」的集合。
+  for (const v of listed) {
+    if (!hosts.length) {
+      fails.push("读不到 matrix/hosts.json 的宿主清单：无法核对 engines.dsh 声明的版本是否真实存在");
+      break;
+    }
+    if (!hosts.includes(v)) {
+      fails.push(
+        'engines.dsh 声明的 "' + v + '" 不在 matrix/hosts.json 里（幽灵版本：' +
+          "探针永远拒绝它，装机时也不会有人命中）",
+      );
+    }
+  }
+
   for (const v of PROBE_VERSIONS) {
     if (listed.includes(v)) continue;
     let ok;
@@ -198,9 +268,8 @@ function audit(manifest, semver, hostVersion) {
     if (ok) fails.push(`DSH ${v} 也满足 "${engines}"：范围漏宽，做不到一宿主一版本`);
   }
 
-  const compat = manifest.dsh && manifest.dsh.compat;
   if (!compat || compat.policy !== "one-dsh-version") {
-    fails.push('dsh.compat.policy 不是 "one-dsh-version"');
+    fails.push('精确串形态下 dsh.compat.policy 必须是 "one-dsh-version"');
   }
   if (!compat || !Array.isArray(compat.tested)) {
     fails.push("dsh.compat.tested 不是数组");
@@ -248,34 +317,44 @@ if (argv.includes("--self-test")) {
   const semver = hostSemver.semver;
   const base = JSON.parse(readFileSync(path.join(BUNDLE, "package.json"), "utf8"));
   const target = base.engines.dsh;
-  const targetList = parseEngines(target) || [target];
+  const decl = parseDeclared(target);
+  const matrixHostsForSelfTest = (() => {
+    try {
+      const doc = JSON.parse(readFileSync(path.join(BUNDLE, "..", "matrix", "hosts.json"), "utf8"));
+      return (doc.versions || []).map((v) => v && v.host).filter(Boolean);
+    } catch {
+      return [];
+    }
+  })();
+  const targetList = decl
+    ? decl.kind === "range"
+      ? PROBE_VERSIONS.filter((v) => { try { return semver.satisfies(v, target, { includePrerelease: true }); } catch { return false; } }).filter((v) => matrixHostsForSelfTest.includes(v))
+      : decl.listed
+    : matrixHostsForSelfTest;
   const hostNow = targetList[targetList.length - 1];
+  const policyNow = decl && decl.kind === "range" ? "host-line" : "one-dsh-version";
   const mk = (engines, policy, tested) => ({
     ...base,
     engines: { dsh: engines },
     dsh: { ...base.dsh, compat: { policy, tested } },
   });
+  const extra = decl && decl.kind === "range"
+    ? { name: "范围漏宽到下一线（上界 0.6.0）", want: 1, m: mk(">=0.3.0-alpha.1 <0.6.0", "host-line", targetList), host: hostNow }
+    : { name: "声明里有幽灵宿主（矩阵里不存在）", want: 1, m: mk(hostNow + " || 0.4.0-rc.99", "one-dsh-version", [hostNow, "0.4.0-rc.99"]), host: hostNow };
   const cases = [
-    // 正例：当前声明的形态（单版本或双版本）+ tested 一一对应 + 宿主在其列
-    { name: `声明 "${target}" + tested ${targetList.length} 条 + policy 正确`, want: 0, m: mk(target, "one-dsh-version", targetList), host: hostNow },
-    // 反例：范围语法
-    { name: '"*" 通配', want: 1, m: mk("*", "one-dsh-version", targetList), host: hostNow },
-    { name: '">=0.3.0-rc.2" 开区间', want: 1, m: mk(">=0.3.0-rc.2", "one-dsh-version", targetList), host: hostNow },
-    { name: '"^0.3.0-rc.4" 脱字符', want: 1, m: mk("^0.3.0-rc.4", "one-dsh-version", targetList), host: hostNow },
-    // 反例：四个版本（超过 MAX_ENGINES_VERSIONS=3）
+    { name: `当前声明 ${target} + tested ${targetList.length} 条 + policy ${policyNow}`, want: 0, m: mk(target, policyNow, targetList), host: hostNow },
+    { name: '"*" 通配', want: 1, m: mk("*", policyNow, targetList), host: hostNow },
+    { name: '">=0.3.0-rc.2" 单边开区间', want: 1, m: mk(">=0.3.0-rc.2", policyNow, targetList), host: hostNow },
+    { name: '"^0.3.0-rc.4" 脱字符', want: 1, m: mk("^0.3.0-rc.4", policyNow, targetList), host: hostNow },
     { name: "四版本 || 串联", want: 1, m: mk("0.3.0-rc.3 || 0.3.0-rc.4 || 0.3.0-rc.5 || 0.4.0-alpha.1", "one-dsh-version", ["0.3.0-rc.3", "0.3.0-rc.4", "0.3.0-rc.5", "0.4.0-alpha.1"]), host: hostNow },
-    // 反例：tested 条数与声明不符
-    { name: "tested 写成 5 条", want: 1, m: mk(target, "one-dsh-version", PROBE_VERSIONS.slice(0, 5)), host: hostNow },
-    // 反例：tested 内容与声明不符
-    { name: "tested 内容对不上", want: 1, m: mk(target, "one-dsh-version", ["0.2.9"]), host: hostNow },
-    // 反例：policy 旧值
-    { name: 'policy 还是 "all-dsh-versions"', want: 1, m: mk(target, "all-dsh-versions", targetList), host: hostNow },
-    // 反例：宿主不在声明里
-    { name: "宿主实物不在声明列出的版本里", want: 1, m: mk(target, "one-dsh-version", targetList), host: "0.3.0-rc.3" },
+    { name: "tested 与声明不符", want: 1, m: mk(target, policyNow, ["0.2.9"]), host: hostNow },
+    { name: "policy 写错", want: 1, m: mk(target, "all-dsh-versions", targetList), host: hostNow },
+    { name: "宿主实物超出声明", want: 1, m: mk(target, policyNow, targetList), host: "0.5.0" },
+    extra,
   ];
   let bad = 0;
   for (const c of cases) {
-    const fails = audit(c.m, semver, c.host);
+    const fails = audit(c.m, semver, c.host, matrixHostsForSelfTest);
     const ok = c.want === 0 ? fails.length === 0 : fails.length > 0;
     if (!ok) bad++;
     console.log(`  ${ok ? "✓" : "✗"}  ${c.name}：失败 ${fails.length} 项（期望${c.want === 0 ? "零失败" : "非零"}）${fails.length ? " · " + fails[0] : ""}`);
@@ -296,7 +375,15 @@ if (!hostSemver.ok) {
   process.exit(1);
 }
 
-const fails = audit(manifest, hostSemver.semver, hostSemver.hostVersion);
+const matrixHosts = (() => {
+  try {
+    const doc = JSON.parse(readFileSync(path.join(BUNDLE, "..", "matrix", "hosts.json"), "utf8"));
+    return (doc.versions || []).map((v) => v && v.host).filter(Boolean);
+  } catch {
+    return [];
+  }
+})();
+const fails = audit(manifest, hostSemver.semver, hostSemver.hostVersion, matrixHosts);
 console.log(`engines.dsh = "${manifest.engines && manifest.engines.dsh}"`);
 console.log(`宿主实物    ${hostSemver.hostVersion || "（读不到）"}`);
 console.log(`探测版本    ${PROBE_VERSIONS.join(" ")}\n`);
@@ -307,6 +394,15 @@ if (fails.length) {
   process.exit(1);
 }
 
+// 绿行里的数必须是真算的：逐条数「范围内接受 / 范围外拒绝」。
+const accepted = PROBE_VERSIONS.filter((v) => {
+  try {
+    return hostSemver.semver.satisfies(v, manifest.engines.dsh, { includePrerelease: true });
+  } catch {
+    return false;
+  }
+});
+const rejected = PROBE_VERSIONS.filter((v) => !accepted.includes(v));
 console.log(
-  `ENGINES-OK（钉住 ${manifest.engines.dsh}：自满足，其余 ${PROBE_VERSIONS.length - 1} 个探测版本全部被拒，与宿主实物一致）`,
+  `ENGINES-OK（${manifest.engines.dsh}：接受 ${accepted.length} 个探测版本（${accepted.join(", ")}），拒绝 ${rejected.length} 个；matrix 全部落在范围内、下一条宿主线被拒）`,
 );

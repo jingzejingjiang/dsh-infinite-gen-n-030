@@ -2,7 +2,7 @@
 
 主仓库：`https://github.com/jingzejingjiang/dsh-infinite-gen-n-030`
 当前版本：**v3.22.0**（tag `v3.22.0`）；许可 MIT（`LICENSE`，© 2026 jingzejingjiang）。
-发布形态：**每版宿主一个包**，7 个 tarball 在 `releases/v3.22.0/dsh-<host>/` 下。
+发布形态：**每版宿主一个包**，10 个 tarball 在 `releases/v3.22.0/dsh-<host>/` 下。
 
 ---
 
@@ -31,14 +31,14 @@ git push --force-with-lease origin main
 要包就在自己机器上出：
 
 ```bash
-node tools/build-matrix.mjs      # 7 个 tarball + releases/v3.22.0/MATRIX.json
+node tools/build-matrix.mjs      # 10 个 tarball + releases/v3.22.0/MATRIX.json
 ```
 
 ---
 
 ## 2. 装到 DSH 里
 
-**先看宿主版本，再挑包。** 装错版本会被宿主以 `incompatible-version` 直接拒绝（这是故意的）：
+**先看宿主版本，再挑包。** 装错版本时装载器会把插件置成 disabled、stderr 写一行 `dsh: disabling profile plugin …`，宿主照常启动（退出码 0）——这一层静默缺失，所以验收要打 `/armor2/state`：
 
 ```powershell
 # 1 查宿主版本
@@ -68,7 +68,7 @@ node install\install-armor2.mjs --app "<DSH 安装目录>" --profile desktop
 
 ---
 
-## 3. 版本约定：每版宿主一个包，每包钉一个精确版本
+## 3. 版本约定：宿主线范围 + 每版宿主一个按版包
 
 `matrix/hosts.json` 是宿主清单（源），`build-matrix.mjs` 按它出包：
 
@@ -81,16 +81,16 @@ node install\install-armor2.mjs --app "<DSH 安装目录>" --profile desktop
 
 ```json
 "engines": { "dsh": "0.4.0-alpha.1" },
-"dsh": { "compat": { "policy": "one-dsh-version", "tested": ["0.4.0-alpha.1"] } }
+"dsh": { "compat": { "policy": "host-line", "tested": ["0.3.0-alpha.1", "…", "0.4.0-rc.1"] } }
 ```
 
 | 你的宿主 | 结果 |
 | --- | --- |
 | 与包里 `engines.dsh` 相同 | 加载 |
-| 其它任何版本 | `incompatible-version` 拒绝加载 |
+| 其它任何版本 | 装载器 disable + stderr 一行（宿主照起，退出码 0） |
 
 仓库里 `bundle/package.json` 那份 `engines.dsh` 是**源声明**
-（`"0.3.0-rc.4 || 0.3.0-rc.5 || 0.4.0-alpha.1"`），只用于仓库内自检与本地安装；
+（`">=0.3.0-alpha.1 <0.5.0"`），只用于仓库内自检与本地安装；
 包内永远只有一个版本。`*` / `^` / `~` / 开区间一律禁止，`test/engines-all.mjs` 的
 `parseEngines` 会拒。
 

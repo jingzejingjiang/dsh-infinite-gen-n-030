@@ -159,8 +159,22 @@ if (existsSync(manifestPath)) {
   }
 }
 const replaced = new Map(rows.map((r) => [r.host, r]));
-manifest.packages = [...manifest.packages.filter((p) => !replaced.has(p.host)), ...rows]
-  .sort((a, b) => a.host.localeCompare(b.host, "en"));
+// 全量重出（没给 --only）要把「矩阵里已经没有的宿主」与「tarball 已不在盘上」的行剪掉。
+// 只覆盖不剪枝的后果：删掉一个宿主后 MATRIX.json 仍报旧版数、tgz 指向不存在的文件，
+// 而下游按 MATRIX 出文档与 SHA256SUMS —— 错的是实物，账却一直是绿的。
+// --only 时保留其余行：那是增量重出一版，不是重定义矩阵。
+const hostSet = new Set(matrix.versions.map((v) => v.host));
+const dropped = [];
+const kept = manifest.packages.filter((p) => {
+  // 这次重出的行下面会整批追加，旧的同宿主行必须丢掉，否则会写出两行。
+  if (replaced.has(p.host)) return false;
+  if (only) return true;
+  const alive = hostSet.has(p.host) && existsSync(path.join(PUBLIC, String(p.tgz || "")));
+  if (!alive) dropped.push(p.host + (hostSet.has(p.host) ? "（缺 tarball）" : "（已不在 hosts.json）"));
+  return alive;
+});
+if (dropped.length) console.log("MATRIX.json 剪掉陈旧行：" + dropped.join(", "));
+manifest.packages = [...kept, ...rows].sort((a, b) => a.host.localeCompare(b.host, "en"));
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
 console.log("");
 console.log("MATRIX.json → " + path.relative(PUBLIC, manifestPath).replace(/\\/g, "/") + "（" + manifest.packages.length + " 版）");

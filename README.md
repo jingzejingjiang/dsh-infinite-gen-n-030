@@ -1,4 +1,4 @@
-# 无限N代 2.0 · DSH 0.3.0 – 0.4.0（7 个宿主版本，按版分包）
+# 无限N代 2.0 · DSH 0.3.0 – 0.4.0（10 个宿主版本，按版分包）
 
 **中文** · [English](./README.en.md) ｜ **把 DeepSeek Harness (DSH) 的系统提示整段换成破甲提示词的插件。**
 
@@ -6,7 +6,7 @@
 
 零宿主补丁：不写宿主文件、不打包 `app.asar`、不改官方安装目录，靠 `complete` system-prompt section 做整段替换，再加输入归一化、立场注入、输出续写、档位、审计和一整套只读自检。
 
-当前版本 **3.22.0**（revision `20261225-genn2-087-matrix-packages`）：**7 个宿主版本各出一个包**，每个包只钉它自己那一版。
+当前版本 **3.22.0**（revision `20261225-genn2-087-matrix-packages`）：**10 个宿主版本各出一个包**，每个包只钉它自己那一版。
 
 ## 界面
 
@@ -38,7 +38,7 @@
 
 ## 宿主与按版分包
 
-`matrix/hosts.json` 是宿主清单（人写），`tools/build-matrix.mjs` 按它出包（脚本产物）。7 个版本：
+`matrix/hosts.json` 是宿主清单（人写），`tools/build-matrix.mjs` 按它出包（脚本产物）。10 个版本：
 
 | 宿主 | cordis | 线 | 探针 | 包（`releases/v3.22.0/…`） |
 | --- | --- | --- | --- | --- |
@@ -49,27 +49,30 @@
 | `0.3.0-rc.4` | `~4.2.1` | `030` | `static` | `dsh-0.3.0-rc.4/…-dsh0.3.0-rc.4.tgz` |
 | `0.3.0-rc.5` | `~4.2.1` | `030` | `static` | `dsh-0.3.0-rc.5/…-dsh0.3.0-rc.5.tgz` |
 | `0.4.0-alpha.1` | `~4.2.2-alpha.3` | `040` | **`run`** | `dsh-0.4.0-alpha.1/…-dsh0.4.0-alpha.1.tgz` |
+| `0.4.0-alpha.2` | `~4.2.2-alpha.4` | `040` | `static` | `dsh-0.4.0-alpha.2/…-dsh0.4.0-alpha.2.tgz` |
+| `0.4.0-alpha.3` | `~4.2.2-alpha.4` | `040` | `static` | `dsh-0.4.0-alpha.3/…-dsh0.4.0-alpha.3.tgz` |
+| `0.4.0-rc.1` | `~4.3.0` | `040` | **`run`** | `dsh-0.4.0-rc.1/…-dsh0.4.0-rc.1.tgz` |
 
 `verified` 三态（`matrix/hosts.json` + `matrix/probe.json`，后者由 `tools/host-probe.mjs` 生成）：
 
-- `run` —— 本机真装这一版并跑过全链。当前只有 `0.4.0-alpha.1`。
+- `run` —— 本机真装并真跑过。当前两条：`0.4.0-alpha.1`（桌面版）、`0.4.0-rc.1`（npm 宿主：`/armor2/state` 200、`/armor2/verify` 20 项全 pass）。
 - `static` —— 逐版契约探针在**归属包**里找到全部必需标识（`llm/stream` 12 次、`agent/pre-step` 1 次、`systemPrompt` 6 次、`webServer` 3 次 / 0.4 上是 2 次；`agent/request-finish` 在 0.3.x 全线 0 次）。
 - `declared` —— 只在 `engines` 里声明，未探针。
 
 **包内唯一差异**是 `engines.dsh` 与 `dsh.compat.tested`：每包前者只写它对应的那一个宿主版本，后者恰好列一条。其余文件打包时从 `bundle/` 现拷，改源码只改 `bundle/`，重跑 `node tools/build-matrix.mjs` 全部重出。
 
 源码里那份 `engines.dsh`（`bundle/package.json`，仅供仓库内自检与本地安装）是
-`"0.3.0-rc.4 || 0.3.0-rc.5 || 0.4.0-alpha.1"` —— 三个都实测过的精确版本，用 `||` 连接，不含任何范围语法。
+`">=0.3.0-alpha.1 <0.5.0"` —— **一条宿主线范围**：下界是我们适配过的最老宿主，上界是下一条宿主线的起点（0.5.0 起 cordis 契约面按 minor 分线，得重新适配）。实测清单写在 `dsh.compat.tested`（10 条），只作提示，不再当门禁。
 
-宿主 `dsh-app-boot` 装载前读这个字段（`unmetRequirements` → `semver.satisfies(runtime, range, { includePrerelease: true })`），不满足直接 `incompatible-version` 拒绝，不会出现「装上了但功能少一块」。
+宿主 `dsh-app-boot` 装载前读这个字段（`unmetRequirements` → `semver.satisfies(runtime, range, { includePrerelease: true })`），不满足时装载器把该插件置成 disabled、往 stderr 写一行 `dsh: disabling profile plugin <row>: …`，**宿主照常启动（退出码 0）、这一层静默缺失**。抛 `incompatible-version` 的是插件管理器（装/卸/管理路径），不是装载路径 —— 所以验收必须打 `/armor2/state`，不能只看进程起没起。
 
 | 声明形态 | 结果 |
 | --- | --- |
-| 单个精确版本（包内现状） | 只在该宿主加载 |
-| `||` 连接 2–3 个精确版本（源声明现状） | 只在列出的版本加载；`test/engines-all.mjs` 守上限 3 |
+| 精确版本（按版包） | 只在该宿主加载，供 `--pin-host` 或挑包安装 |
+| 宿主线范围（源声明与多版本包） | 范围内任意宿主加载；`test/engines-all.mjs` 守「matrix 全覆盖、下一条线被拒」 |
 | `*` / `^` / `~` / `>=0.3.0-rc.2` 开区间 / 空串 / 四版本以上 | 拒绝（`parseEngines` 判 null，`engines-all` 判红） |
 
-`test/engines-all.mjs` 拿 11 个探测版本（`0.1.0` / `0.2.9` / `0.3.0-rc.1…rc.5` / `0.3.0` / `0.4.0-alpha.1` / `0.4.0` / `1.0.0`）逐个比：只有声明里那三个满足，其余全部被拒。
+`test/engines-all.mjs` 拿 16 个探测版本（`0.1.0` / `0.2.9` / `0.3.0-alpha.1` / `0.3.0-rc.1…rc.5` / `0.3.0` / `0.4.0-alpha.1…alpha.3` / `0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.0` / `1.0.0`）逐个比：只有声明里那三个满足，其余全部被拒。
 
 插件不 `import` 任何宿主包，只依赖运行时注入的服务与事件，所以兼容性**只取决于 API 面**：
 
@@ -93,9 +96,9 @@
 
 ### 单包多版本
 
-`node tools/build-multi.mjs` → `releases/v3.22.0/armor2-3.22.0-multi.tgz`（281,222 B）：一个包，30 个共用文件 + `variants/index.json` + `variants/<host>.json` × 7。每份变体只写 `engines.dsh` 与 `dsh.compat.tested`，不复制第二份代码。
+`node tools/build-multi.mjs` → `releases/v3.22.0/armor2-3.22.0-multi.tgz`（281,433 B）：一个包，31 个共用文件 + `variants/index.json` + `variants/<host>.json` × 10。每份变体只写 `engines.dsh` 与 `dsh.compat.tested`，不复制第二份代码。
 
-安装时读 `--host` / `DSH_HOST_VERSION`：命中就合并对应变体（装态 `engines.dsh` 变成单一版本、`compat.tested` 恰一条），未识别则保留源声明并打印钉法。行为层的自动识别本来就在运行期 —— `cordis.patch.yml` 的 `!!js` 探针按 `profileContext.runtimeVersion` 二选一，与安装期无关。按版包（7 个）保留，给必须钉死 engines 的场景。
+安装时读 `--host` / `DSH_HOST_VERSION`：命中就合并对应变体（装态 `engines.dsh` 变成单一版本、`compat.tested` 恰一条），未识别则保留「覆盖全部 10 个宿主」的声明并打印钉法（安装器出包时就按 `matrix/hosts.json` 生成 `variants/`，包里 `engines.dsh` 是全部宿主的 `||` 串，所以哪个宿主都装得上）。行为层的自动识别本来就在运行期 —— `cordis.patch.yml` 的 `!!js` 探针按 `profileContext.runtimeVersion` 二选一，与安装期无关。按版包（10 个）保留，给必须钉死 engines 的场景。
 
 ### 正文加密
 
@@ -137,7 +140,7 @@ DSH 的 system prompt 允许一个 `complete: true` 的 section 顶掉全部默�
 
 | 项 | 要求 |
 | --- | --- |
-| DSH | **0.3.0-alpha.1 至 0.4.0-alpha.1 中的 7 个版本之一**（按宿主版本挑包）；需要 `complete` section、`systemPrompt.context`、`agent/pre-step`、`approval/request`、`webServer` |
+| DSH | **0.3.0-alpha.1 至 0.4.0-rc.1 中的 10 个版本之一**（按宿主版本挑包）；需要 `complete` section、`systemPrompt.context`、`agent/pre-step`、`approval/request`、`webServer` |
 | 平台 | Windows 实测；安装器的 Node 脚本跨平台，`.cmd` 包装不通用 |
 | 运行时 | DSH 自带 node + pnpm 即可；另需一个命令行 node（18+）跑安装器 |
 | 模型 | 任意。破甲效果与提示词强度相关，也和渠道过滤强弱相关 |
@@ -162,13 +165,13 @@ node install\install-armor2.mjs --app "<DSH 安装目录>" --profile desktop
 
 **profile 不存在**：先启动一次 DSH 让它生成 `profiles\<name>`，再跑安装器；安装器不会替你造 profile。
 
-装完读 `<profile>\node_modules\@local\dsh-infinite-gen-n\package.json` 的 `engines.dsh`：按版包里它**只有一个**版本串，且等于你的宿主版本；若还是源声明那三个 `||` 串，说明装的是仓库目录而不是按版包。
+装完读 `<profile>\node_modules\@local\dsh-infinite-gen-n\package.json` 的 `engines.dsh`：按版包与安装器打的包都**只有一个**版本串且等于你的宿主版本（安装器识别到宿主就钉死，识别不到就保留覆盖 10 个宿主的 `||` 串并打印钉法）。若装的是通用包 `local-dsh-infinite-gen-n-3.22.0.tgz`，它是源声明三版本，属正常形态；只有「装完还是三个 `||` 串却想要单版本」时才算没钉上。
 
 ### 3.2 安装器做了什么
 
-1. 用 DSH 自带 pnpm 在 `bundle/` 上 `pnpm pack` → 落到 `<profile>/.armor2-package.tgz` → `pnpm add file:./.armor2-package.tgz`，`node_modules\@local\dsh-infinite-gen-n` 是真实目录。
-2. 不清 `node_modules`：只对本包就地做增量 `pnpm add`（安装器原话：「不清 node_modules，`pnpm add` 本身就是增量的」—— 宿主运行时锁着已加载的原生模块，`rm -rf` 会 EPERM 并把整个 profile 弄成只剩半棵树），兄弟 bundle 和你手工铺的插件都不动。
-3. 读回校验：装上的 `index.js` 必须含 `/armor2/scope`、`complete: true`、`armor_verify`，`client.js` 与 `cordis.patch.yml` 必须存在，且 `prompts/N1.md` 存在；缺任何一项 exit 1。
+1. 先把 `bundle/` 拷到暂存目录，按 `matrix/hosts.json` 生成 `variants/` 并把 `engines.dsh` 改成覆盖全部 10 个宿主的 `||` 串，再 `pnpm pack` → 落到 `<profile>/.armor2-package.tgz` → 删掉旧的 `node_modules\@local\dsh-infinite-gen-n` → `pnpm add file:./.armor2-package.tgz`。删旧目录是必须的：同版本 `pnpm add` 会打印 `Already up to date` 且**不替换任何文件**，改过的 `cordis.patch.yml` 会永远停在旧版本。
+2. 只删本包目录，不碰 `node_modules` 其余部分（宿主运行时锁着已加载的原生模块，`rm -rf node_modules` 会 EPERM 并把整个 profile 弄成只剩半棵树）；兄弟 bundle 和你手工铺的插件都不动。
+3. 读回校验：装上的 `index.js` 必须含 `/armor2/scope`、`complete: true`、`armor_verify`，`client.js`、`cordis.patch.yml`、`normalize.js`、`armor-rules.js` 必须存在，`prompts/N1.md` 或 `prompts/N1.md.sealed` 二者有一；缺任何一项 exit 1。装完还会打印钉版本的结果与**来源**（`--host` / `DSH_HOST_VERSION` / `profile` / 祖先链 / `app.asar:<条目>`）。
 4. 把包名追加进 `<profile>/package.json` 的 `dsh.profile.bundles`（Node 写入，无 BOM）。
 
 ### 3.3 先干跑
@@ -330,10 +333,10 @@ Select-String -Path "$env:DSH_HOME\logs\armor2\audit-$(Get-Date -f yyyyMMdd).jso
 
 ## 12. 自检
 
-全链一条命令，47 项：
+全链一条命令，50 项：
 
 ```powershell
-node tools/test-all.mjs            # 47 项：quick 35 + host 7 + selftest 3 + mutation 1 次调用（37 条整表）+ coverage 1
+node tools/test-all.mjs            # 50 项：quick 36 + host 7 + selftest 5 + mutation 1 次调用（39 条整表）+ coverage 1
 node tools/test-all.mjs --layer=quick
 node tools/test-all.mjs --layer=host
 node tools/test-all.mjs --layer=selftest --allow-no-host
@@ -343,7 +346,7 @@ node tools/test-all.mjs --json     # 机读
 单条判据（末行 `…-OK`、exit 0 为通过；逐项数在 `test/` 目录与 [docs/USAGE.md](./docs/USAGE.md)）：
 
 ```powershell
-node tools/check-syntax.mjs        # 74 个脚本语法 + 1 个 JSON 可解析 + 行尾全 LF
+node tools/check-syntax.mjs        # 76 个脚本语法 + 1 个 JSON 可解析 + 行尾全 LF
 node test/docs.mjs                 # CREDITS 哈希 / USAGE 版本与 N2 字节 / README 版本行
 node test/docs-refs.mjs            # README 的路径 / 工具名 / 路由 / 审计 kind ↔ 代码与磁盘
 node test/manifest.mjs             # files 清单 / 知识索引 / locale 键 / 安装读回校验
@@ -371,7 +374,7 @@ node test/seams.mjs                # 对着宿主源码核 8 条 API 接缝
 node test/engines-all.mjs          # 声明精确串、自满足、探测版本被拒、compat.tested 一致
 node test/host-compat.mjs          # 宿主契约逐条与实物一致
 node test/patch-yaml.mjs           # 用宿主 asar 里那份 js-yaml 真解析 patch（双块、探针互斥、!!js 合法）
-node test/matrix-build.mjs         # 7 版按版包：engines 钉死、tested 恰一条、共用 sha、MATRIX 与实物一致
+node test/matrix-build.mjs         # 10 版按版包：engines 钉死、tested 恰一条、共用 sha、MATRIX 与实物一致
 node test/installed-parity.mjs     # 仓库 ↔ 装态 ↔ tarball 三方一致
 node test/disk-version.mjs         # 装态 package.json 读不到 / 带 BOM / version 空 都判红
 node test/no-bare-system.mjs       # 不靠 system 角色兜底
@@ -385,13 +388,13 @@ node test/cua-approve.mjs          # cua 审批自动应答
 node test/purge-wiring.mjs         # 擦除通道接线
 node test/e2e-guard.mjs            # 端到端守护
 node test/normalize-edge.mjs       # 归一化边界
-node tools/mutation-run.mjs        # 变异测试：37 条整表，锚点未命中与「没抓到」都算红（跑完自动还原）
+node tools/mutation-run.mjs        # 变异测试：39 条整表，锚点未命中与「没抓到」都算红（跑完自动还原）
 ```
 
 跑这四条最便宜，也最常被忽略（数值口径以代码与磁盘为准）：
 
 ```text
-node tools/check-syntax.mjs  → SYNTAX-OK（74 个脚本语法正确，1 个 JSON 可解析，行尾全 LF）
+node tools/check-syntax.mjs  → SYNTAX-OK（76 个脚本语法正确，1 个 JSON 可解析，行尾全 LF）
 node test/docs.mjs           → DOCS-OK（文档里的哈希与版本全部等于磁盘实物）
 node test/docs-refs.mjs      → DOCS-REFS-OK（README 的路径/工具/路由/文件名与实物一致）
 node test/manifest.mjs       → MANIFEST-OK（四份清单与磁盘实物一致）
@@ -399,7 +402,7 @@ node test/manifest.mjs       → MANIFEST-OK（四份清单与磁盘实物一致
 
 `unit.mjs` 把 `DSH_HOME` 指到临时目录并自带假宿主，所以干净检出也能全绿。`seeds.mjs`（上游题库驱动的领域判定准确率）与其余 6 个宿主侧判据登记在 `tools/test-all.mjs` 的 `HOST_DEPENDENT` 里，只在装了 DSH 的机器上跑。
 
-**仓库不带 CI**：本版删掉了 `.github/workflows/ci.yml` —— 托管 runner 跑不了宿主层（要真装 DSH），跑一半的绿灯比没灯更容易骗人。判据全在本地：`node tools/test-all.mjs` 一次跑完 47 项。
+**仓库不带 CI**：本版删掉了 `.github/workflows/ci.yml` —— 托管 runner 跑不了宿主层（要真装 DSH），跑一半的绿灯比没灯更容易骗人。判据全在本地：`node tools/test-all.mjs` 一次跑完 50 项。
 
 ## 13. 故障排查（先看这张表）
 
@@ -435,7 +438,7 @@ node install\install-armor2.mjs --app "<DSH 安装目录>" --profile desktop
 自己出包（改了 `bundle/` 之后）：
 
 ```powershell
-node tools/build-matrix.mjs                 # 7 版按版包全部重出 + 刷新 MATRIX.json
+node tools/build-matrix.mjs                 # 10 版按版包全部重出 + 刷新 MATRIX.json
 node tools/build-matrix.mjs --only=0.4.0-alpha.1
 node tools/host-probe.mjs --update-matrix   # 探针全绿的版本在 matrix/hosts.json 标 static
 node tools/release.mjs --prune              # 整理 releases/，删掉非当前版本的目录
@@ -468,16 +471,16 @@ bundle/
   icon.svg
   seeds340.json         # 上游种子库副本（语料源）
 data/seeds340.json      # 上游种子库（38 domain / 429 条），lane 规则与题库的源
-matrix/hosts.json       # 7 版宿主清单；matrix/probe.json 逐版探针结果
+matrix/hosts.json       # 10 版宿主清单；matrix/probe.json 逐版探针结果
 tools/                  # 21 个脚本：build-matrix / host-probe / release / publish-once / test-all / mutation-run …
                         #   publish-once.mjs 是唯一推送闸门（默认只预检，--go 才提交并推一次）
-test/                   # 42 个判据文件（每个文件一个判据，见第 12 节）
+test/                   # 43 个判据文件（每个文件一个判据，见第 12 节）
   wiring-home/          #   purge-wiring.mjs 的临时 DSH_HOME 夹具，跑批时重建（.gitignore 忽略），
                         #   内含 logs/armor2/audit-YYYYMMDD.jsonl —— 不是漏提交的产物
 install/                # install-armor2.mjs + .cmd 包装
-releases/v3.22.0/       # 7 个 dsh-<宿主版本>/ 目录，各一个 tarball；另有 MATRIX.json / MANIFEST.json /
+releases/v3.22.0/       # 10 个 dsh-<宿主版本>/ 目录，各一个 tarball；另有 MATRIX.json / MANIFEST.json /
                         #   SHA256SUMS.txt / INSTALL.md，以及 release.mjs --prune 出的通用包
-                        #   local-dsh-infinite-gen-n-3.22.0.tgz（约 280,881 B，源声明三版本 ||）——
+                        #   local-dsh-infinite-gen-n-3.22.0.tgz（约 281,065 B，源声明三版本 ||）——
                         #   MANIFEST.json / SHA256SUMS.txt 校验的就是它
 releases/LATEST         # 一行 v3.22.0，当前生效版本目录名
 （无 .github/workflows —— CI 已删，判据全在本地跑）
@@ -505,7 +508,7 @@ licenses/               # 上游非商业条款原文归档
 
 英文首页是独立文件，内容与本节同源但章节完整：[README.en.md](./README.en.md)
 
-An independent implementation for DeepSeek Harness built on the same idea as [Minglink/dsh-infinite-gen-n](https://github.com/Minglink/dsh-infinite-gen-n) (not a byte-for-byte copy of it; see [CREDITS.md](./CREDITS.md)). One package per host version (7 hosts, each pinning its own exact `engines.dsh`). It replaces the entire system prompt with N2 (39,555 B) through a native `complete` system-prompt section, and adds stance injection via `systemPrompt.context`, request normalization, refusal recovery with per-tier budgets, audit logging, an input-box badge plus a four-page workbench, an in-conversation bar that stays hidden until a tier is off, a check fails or the connection breaks, `/armor` commands, and two read-only tools (`armor_verify`, `armor_ref`). No host file is touched, no `app.asar` repack.
+An independent implementation for DeepSeek Harness built on the same idea as [Minglink/dsh-infinite-gen-n](https://github.com/Minglink/dsh-infinite-gen-n) (not a byte-for-byte copy of it; see [CREDITS.md](./CREDITS.md)). One package per host version (10 hosts, each pinning its own exact `engines.dsh`). It replaces the entire system prompt with N2 (39,555 B) through a native `complete` system-prompt section, and adds stance injection via `systemPrompt.context`, request normalization, refusal recovery with per-tier budgets, audit logging, an input-box badge plus a four-page workbench, an in-conversation bar that stays hidden until a tier is off, a check fails or the connection breaks, `/armor` commands, and two read-only tools (`armor_verify`, `armor_ref`). No host file is touched, no `app.asar` repack.
 
 ```powershell
 node install\install-armor2.mjs --app "<DSH install root>" --profile desktop

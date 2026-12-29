@@ -17,6 +17,7 @@ import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSyn
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
+import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -27,10 +28,27 @@ const PKG = JSON.parse(readFileSync(path.join(BUNDLE, "package.json"), "utf8"));
 const VERSION = PKG.version;
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
 const problems = [];
+/** semver 排序：数字逐段比，预发布低于同号正式版。只用于 0.3/0.4 这类小集合。 */
+function compareVersions(a, b) {
+  const cut = (v) => {
+    const [core, pre] = String(v).split("-");
+    return { nums: core.split(".").map(Number), pre: pre || "" };
+  };
+  const A = cut(a);
+  const B = cut(b);
+  for (let i = 0; i < 3; i += 1) {
+    if ((A.nums[i] || 0) !== (B.nums[i] || 0)) return (A.nums[i] || 0) - (B.nums[i] || 0);
+  }
+  if (A.pre === B.pre) return 0;
+  if (!A.pre) return 1;
+  if (!B.pre) return -1;
+  return A.pre < B.pre ? -1 : 1;
+}
 const rows = [];
+// ok === null 表示「这次没验证」（例如拉不到 registry）：单独记一行，不算通过。
 const check = (name, ok, detail) => {
   rows.push({ name, ok, detail });
-  if (!ok) problems.push(name + (detail ? " · " + detail : ""));
+  if (ok === false) problems.push(name + (detail ? " · " + detail : ""));
 };
 
 /* 1 宿主清单 vs registry（尽力而为，拉不到要说明） */
@@ -40,24 +58,25 @@ const check = (name, ok, detail) => {
   const dup = hosts.filter((h, i) => hosts.indexOf(h) !== i);
   check("matrix 无重复宿主版本", dup.length === 0, dup.join(","));
   let remote = null;
+  let whyRemote = "";
+  const REGISTRY = (process.env.ARMOR2_REGISTRY || "https://registry.npmmirror.com").replace(/\/+$/, "");
   try {
-    const out = execFileSync(process.platform === "win32" ? "npm.cmd" : "npm", ["view", "@deepseek-ai/dsh", "versions", "--json"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-      timeout: 60000,
-    });
-    const all = JSON.parse(out);
-    remote = (Array.isArray(all) ? all : Object.keys(all)).filter((v) => /^0\.(3|4)\./.test(v)).sort();
-  } catch {
+    // 直接问 registry：npm view 受本机 npm 配置与代理影响，而这条判据要的是「镜像上有哪些版本」。
+    const res = await fetch(REGISTRY + "/@deepseek-ai%2Fdsh", { signal: AbortSignal.timeout(20000) });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const doc = await res.json();
+    const all = doc && doc.versions ? Object.keys(doc.versions) : [];
+    remote = all.filter((v) => /^0\.(3|4)\./.test(v)).sort(compareVersions);
+  } catch (error) {
     remote = null;
+    whyRemote = String((error && error.message) || error);
   }
   if (remote) {
     const missing = remote.filter((v) => !hosts.includes(v));
     const extra = hosts.filter((v) => !remote.includes(v));
     check("宿主编队覆盖 registry 上全部 0.3.0+/0.4.x", missing.length === 0 && extra.length === 0, "缺 " + missing.join(",") + " 多 " + extra.join(","));
   } else {
-    check("宿主编队覆盖 registry 上全部 0.3.0+/0.4.x", true, "SKIPPED（npm registry 拉不到，本次只校验本地清单）");
-    console.log("  note  registry 拉不到：覆盖性这一项未验证，不是通过");
+    check("宿主编队覆盖 registry 上全部 0.3.0+/0.4.x", null, "未验证（" + REGISTRY + " 拉不到：" + whyRemote + "）");
   }
 }
 
@@ -129,10 +148,98 @@ function walk(dir, out = []) {
   return out;
 }
 
-for (const r of rows) console.log((r.ok ? "  ok   " : "  FAIL ") + r.name + (r.detail ? " · " + r.detail : ""));
+/* 多版本包：engines 必须覆盖全部变体，且变体集合 == matrix/hosts.json ==
+ * 这一条守的是「装了却不认」：装载器在插件加载前用 engines 判兼容，变体只在安装期合并。
+ * 若 engines 少写一条（例如照抄仓库源声明），那个宿主的变体就永远用不上，插件被拒。 */
+if (existsSync(path.join(PUBLIC, "releases", "v" + VERSION))) {
+  const rel = path.join(PUBLIC, "releases", "v" + VERSION);
+  const multi = readdirSync(rel).filter((n) => /^armor2-.*-multi\.tgz$/.test(n));
+  const matrixHosts = JSON.parse(readFileSync(MATRIX, "utf8")).versions.map((v) => v.host).sort();
+  for (const name of multi) {
+    const tar = gunzipSync(readFileSync(path.join(rel, name)));
+    const readEntry = (wanted) => {
+      let off = 0;
+      while (off + 512 <= tar.length) {
+        const head = tar.subarray(off, off + 512);
+        // ustar 头：名字只占前 100 字节，后面紧跟模式/大小等字段（都不是 \0）。
+        // 直接 trim 整个 512 字节会把名字字段里的 \0 一起留下，于是永远匹配不到。
+        const raw = head.subarray(0, 100).toString("utf8").replace(/\0+$/, "").trim();
+        if (!raw) break;
+        const size = parseInt(head.subarray(124, 136).toString("utf8").replace(/\0+$/, "").trim() || "0", 8);
+        if (raw === wanted) return tar.subarray(off + 512, off + 512 + size);
+        off += 512 + Math.ceil(size / 512) * 512;
+      }
+      return null;
+    };
+    const pkgRaw = readEntry("package/package.json");
+    const idxRaw = readEntry("package/variants/index.json");
+    check(name + " 内 variants 与 engines 一致", Boolean(pkgRaw && idxRaw), pkgRaw && idxRaw ? "" : "包内缺 package.json 或 variants/index.json");
+    if (pkgRaw && idxRaw) {
+      const engines = String((JSON.parse(pkgRaw.toString("utf8")).engines || {}).dsh || "").trim();
+      const hosts = (JSON.parse(idxRaw.toString("utf8")).hosts || []).slice().sort();
+      // engines 现在通常是宿主线范围（>=x <y）：判据改成「每一份变体都落在范围内」。
+      // 精确串形态（旧包）仍按集合相等判。
+      const rangeMatch = engines.match(/^>=\s*(\S+)\s+<\s*(\S+)$/);
+      const cmp = (x, y) => {
+        const cut = (v) => { const [c, p] = String(v).split("-"); return { n: c.split(".").map(Number), p: p || "" }; };
+        const A = cut(x); const B = cut(y);
+        for (let i = 0; i < 3; i += 1) if ((A.n[i] || 0) !== (B.n[i] || 0)) return (A.n[i] || 0) - (B.n[i] || 0);
+        if (A.p === B.p) return 0;
+        if (!A.p) return 1;
+        if (!B.p) return -1;
+        return A.p < B.p ? -1 : 1;
+      };
+      if (rangeMatch) {
+        const lower = rangeMatch[1];
+        const upper = rangeMatch[2];
+        const outside = hosts.filter((h) => cmp(h, lower) < 0 || cmp(h, upper) >= 0);
+        check(
+          name + " 的 engines 范围覆盖全部变体",
+          outside.length === 0 && hosts.length > 0,
+          outside.length ? "范围外变体：" + outside.join(", ") : "范围 " + engines + " 覆盖 " + hosts.length + " 份变体",
+        );
+      } else {
+        const parts = engines.split("||").map((x) => x.trim()).filter(Boolean);
+        check(
+          name + " 的变体集合 == engines 集合",
+          hosts.length === parts.length && hosts.every((h) => parts.includes(h)),
+          "变体 " + hosts.length + " / engines " + parts.length,
+        );
+        const bad = parts.filter((x) => !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(x));
+        check(name + " 的 engines 全是精确版本", bad.length === 0, bad.join(", "));
+      }
+      check(
+        name + " 的变体集合 == matrix/hosts.json",
+        hosts.join(",") === matrixHosts.join(","),
+        hosts.length + " vs " + matrixHosts.length,
+      );
+    }
+  }
+  if (!multi.length) check("存在多版本包", false, "releases/v" + VERSION + " 下没有 armor2-*-multi.tgz（先跑 build-multi）");
+}
+
+/* 探测表必须覆盖矩阵：矩阵新增宿主而 engines-all 的 PROBE_VERSIONS 没跟上，
+ * 「未列出的版本被拒」这条就少了那个版本的证明。 */
+{
+  const src = readFileSync(path.join(PUBLIC, "test", "engines-all.mjs"), "utf8");
+  const seg = (src.match(/const PROBE_VERSIONS = \[([\s\S]*?)\]/) || [])[1] || "";
+  const probes = [...seg.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  const matrixHosts = JSON.parse(readFileSync(MATRIX, "utf8")).versions.map((v) => v.host);
+  const missing = matrixHosts.filter((h) => !probes.includes(h));
+  check("engines-all 的探测版本覆盖矩阵全部宿主", missing.length === 0, missing.join(", ") || "共 " + probes.length + " 个");
+}
+
+const skippedRows = rows.filter((r) => r.ok === null);
+for (const r of rows) {
+  const mark = r.ok === null ? "  skip " : r.ok ? "  ok   " : "  FAIL ";
+  console.log(mark + r.name + (r.detail ? " · " + r.detail : ""));
+}
 console.log("");
 if (problems.length) {
   console.log("MATRIX-BUILD-FAIL " + problems.length + " 项未过");
   process.exit(1);
 }
-console.log("MATRIX-BUILD-OK（" + matrix.versions.length + " 版宿主各一包 · engines 钉死 · 共用文件 sha 全等 bundle/）");
+console.log(
+  "MATRIX-BUILD-OK（" + matrix.versions.length + " 版宿主各一包 · engines 钉死 · 共用文件 sha 全等 bundle/" +
+    (skippedRows.length ? " · " + skippedRows.length + " 项未验证" : "") + "）",
+);

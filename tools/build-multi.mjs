@@ -28,6 +28,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, r
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { applyVariantsToManifest, writeVariants } from "./variants.mjs";
 
 const PUBLIC = path.dirname(fileURLToPath(import.meta.url)) + path.sep + "..";
 const BUNDLE = path.join(PUBLIC, "bundle");
@@ -100,27 +101,15 @@ for (const rel of shared) {
   cpSync(path.join(BUNDLE, rel), dest);
 }
 
-// variants：每版只写差异，不复制第二份文件（包体只多几 KB）
-const vdir = path.join(pkgDir, "variants");
-mkdirSync(vdir, { recursive: true });
-for (const host of hostList) {
-  writeFileSync(
-    path.join(vdir, host + ".json"),
-    JSON.stringify({ engines: { dsh: host }, dsh: { compat: { tested: [host] } } }, null, 2) + "\n",
-    "utf8",
-  );
-}
-writeFileSync(
-  path.join(vdir, "index.json"),
-  JSON.stringify({ v: 1, rule: "runtimeVersion", hosts: hostList, apply: "package.json" }, null, 2) + "\n",
-  "utf8",
-);
+// variants：每版只写差异，不复制第二份文件（包体只多几 KB）。
+// 生成逻辑在 tools/variants.mjs —— 安装器出包走同一份实现，两处各写一遍
+// 正是「包内 engines 只 3 条、变体却 10 份」的成因。
+writeVariants(pkgDir, hostList);
 
-// 单包对外只能声明「这些宿主都支持」——源声明本来就是 || 连接，正好是它。
+// 单包对外只能声明「这些宿主都支持」：engines.dsh 覆盖全部变体、tested 同步、
+// files 带上 variants/。装载器在插件加载前就用 engines 判兼容，变体只在安装期合并。
 const pkg = JSON.parse(readFileSync(path.join(BUNDLE, "package.json"), "utf8"));
-pkg.dsh = { ...(pkg.dsh || {}), variants: "variants/index.json" };
-// npm pack 只认 `files` 白名单：不把 variants 加进去，包里就一个变体都没有（实测第一次就漏了）。
-pkg.files = [...new Set([...(pkg.files || []), "variants", "variants/*.json"])];
+applyVariantsToManifest(pkg, hostList);
 writeFileSync(path.join(pkgDir, "package.json"), JSON.stringify(pkg, null, 2) + "\n", "utf8");
 
 const info = tar(pkgDir, OUT);
