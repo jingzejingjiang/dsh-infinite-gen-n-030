@@ -234,7 +234,13 @@ const EN_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7,
 /* ── 2b. 共用文件数 ──────────────────────────────────────────────────── */
 let sharedFiles = null;
 let sharedSource = "";
-if (matrixPackages.length && typeof matrixPackages[0].files === "number") {
+// 3.23.0 起按版锁版包退役：MATRIX.json 换成「宿主矩阵 + 共用源指纹」结构，
+// 共用文件数记在顶层 fileCount（旧的 packages[].files 形态保留兜底，供老 releases 目录）。
+if (matrix && typeof matrix.fileCount === "number") {
+  sharedFiles = matrix.fileCount;
+  sharedSource = "MATRIX.json fileCount";
+}
+if (sharedFiles === null && matrixPackages.length && typeof matrixPackages[0].files === "number") {
   sharedFiles = matrixPackages[0].files;
   sharedSource = "MATRIX.json packages[0].files";
 }
@@ -343,10 +349,11 @@ const sizes = { min: null, max: null, generic: null, multi: null };
 {
   const r = group("3", "包体积");
   if (!haveReleases) {
-    skipped(r, "releases 不在树上，跳过体积核对（按版包区间 / 通用包 / 多版本包都不判）");
+    skipped(r, "releases 不在树上，跳过体积核对（通用包 / 多版本包都不判）");
     r.detail = "releases 缺席";
   } else {
-    // MATRIX 的 bytes 与磁盘逐包对账（MATRIX 是脚本产物，但也可能比 tarball 旧）
+    // 按版锁版包已退役：MATRIX.json 里不再有 packages[].bytes/tgz，只剩宿主矩阵与共用源指纹。
+    // 老 releases 目录若还带 packages[]，继续逐包对账，但不要求存在 —— 退役本身由 matrix-build 判据守。
     const declaredBytes = [];
     for (const p of matrixPackages) {
       if (typeof p.bytes !== "number") {
@@ -391,7 +398,7 @@ const sizes = { min: null, max: null, generic: null, multi: null };
       }
     }
 
-    // 其余「N B」按上下文归类：同一行有 multi/多版本 → 多版本包；有 local-/通用包 → 通用包；否则只记录不判
+    // 「N B」按上下文归类：同一行有 multi/多版本 → 多版本包；有 local-/通用包 → 通用包；否则只记录不判
     let unjudged = 0;
     for (const { doc, no, text } of eachLine()) {
       // 先把区间整段挖掉，免得把区间右端点当成一个孤立体积
@@ -417,10 +424,9 @@ const sizes = { min: null, max: null, generic: null, multi: null };
       }
     }
     r.detail =
-      "按版包 " + (sizes.min === null ? "?" : sizes.min.toLocaleString("en-US") + "–" + sizes.max.toLocaleString("en-US")) +
-      " B · 通用包 " + (sizes.generic === null ? "?" : sizes.generic.toLocaleString("en-US")) +
+      "通用包 " + (sizes.generic === null ? "?" : sizes.generic.toLocaleString("en-US")) +
       " B · 多版本包 " + (sizes.multi === null ? "?" : sizes.multi.toLocaleString("en-US")) +
-      " B · 仅记录未判 " + unjudged + " 处";
+      " B · 按版锁版包已退役 · 仅记录未判 " + unjudged + " 处";
   }
 }
 
@@ -431,15 +437,12 @@ const sizes = { min: null, max: null, generic: null, multi: null };
     skipped(r, "releases 不在树上，跳过 tar 项数核对");
     r.detail = "releases 缺席";
   } else {
+    // 按版锁版包已退役：可数的 tarball 只剩多版本单包（通用包的解包清单由 release.mjs 的 MANIFEST 守）。
     const counts = { per: null, multi: null };
-    if (matrixPackages.length && matrixPackages[0].tgz) {
-      const p = tgzAbs(matrixPackages[0].tgz);
-      if (existsSync(p)) counts.per = tarEntries(p).entries.length;
-    }
     if (multiTgz) counts.multi = tarEntries(join(releaseDir, multiTgz)).entries.length;
     const allowed = [counts.per, counts.multi].filter((n) => n !== null);
     r.detail =
-      "按版包 " + (counts.per === null ? "?" : counts.per) + " 项 · multi 包 " +
+      "multi 包 " +
       (counts.multi === null ? "?" : counts.multi) + " 项";
     if (!allowed.length) {
       skipped(r, "tar 项数：没有可数的 tarball —— SKIP");

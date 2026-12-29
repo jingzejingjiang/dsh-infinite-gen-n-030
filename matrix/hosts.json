@@ -72,6 +72,20 @@
       "line": "040",
       "patch": "cordis.patch.yml",
       "verified": "run"
+    },
+    {
+      "host": "0.4.0-rc.2",
+      "cordis": "~4.3.0",
+      "line": "040",
+      "patch": "cordis.patch.yml",
+      "verified": "run"
+    },
+    {
+      "host": "0.4.1-alpha.1",
+      "cordis": "~4.3.1-alpha.1",
+      "line": "040",
+      "patch": "cordis.patch.yml",
+      "verified": "run"
     }
   ],
   "$note": "verified: run=本机真装该版并跑过全链；static=逐版契约探针（tools/host-probe.mjs）在归属包里找到全部必需标识；declared=仅 engines 声明。"

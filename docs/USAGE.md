@@ -1,7 +1,7 @@
 # 无限N代 2.0 使用说明
 
 对应版本：插件 `3.23.0`，revision `20261229-genn2-088-preset-scope`（仓库源码 `engines.dsh` 为宿主线范围 `>=0.3.0-alpha.1 <0.5.0`，每版宿主一个包、包内只钉一个版本），默认提示词 N2（39,555 B，sha256 `e7a90ee349f4e1aa556eef716183fee35bd1e9a8026f8a8a41ccb93688356d76`）。
-适用宿主：DeepSeek Harness 0.3.0-alpha.1 / rc.1 / rc.2 / rc.3 / rc.4 / rc.5、0.4.0-alpha.1 / alpha.2 / alpha.3、0.4.0-rc.1（共 10 版；`complete` system-prompt section、`systemPrompt.context`、`agent/pre-step`、`approval/request`、`llm/stream`、`webServer`、`commands`、`tools`）。
+适用宿主：DeepSeek Harness 0.3.0-alpha.1 / rc.1 / rc.2 / rc.3 / rc.4 / rc.5、0.4.0-alpha.1 / alpha.2 / alpha.3、0.4.0-rc.1 / rc.2、0.4.1-alpha.1（共 12 版；`complete` system-prompt section、`systemPrompt.context`、`agent/pre-step`、`approval/request`、`llm/stream`、`webServer`、`commands`、`tools`）。
 许可 MIT（`LICENSE`，© 2026 jingzejingjiang）；上游非商业条款归档在 `licenses/UPSTREAM-NONCOMMERCIAL.txt`，边界见 `THIRD-PARTY-NOTICES.md`，署名与逐文件 sha 见 `CREDITS.md`。
 
 文中占位：`<APP>` = DSH 安装根（含 `resources\runtime\primary-runtime`），`<HOME>` = `DSH_HOME`，
@@ -138,7 +138,7 @@ Get-Content "$p\package.json" -Raw | ConvertFrom-Json | Select-Object name,versi
 ```
 
 `version` 必须等于仓库 `bundle/package.json` 的 `version`；`engines.dsh` 必须是**单个**版本号
-（出现 `||` 说明装的是仓库里的源包，不是按版包）。
+（出现 `||` 说明装的是没有合并变体的源包，属正常形态；按版锁版包自 3.23.0 起退役）。
 
 ### 1.5 启动
 
@@ -833,7 +833,7 @@ GitHub 连通性会分钟级抖动：`api.github.com` 000 时 `git push` 与 `ra
 
 ## 13. 已知限制
 
-- **只在 Windows + §1.1 那 10 版 DSH 上验证**。Linux/macOS 未实测；`cordis.patch.yml` 里
+- **只在 Windows + §1.1 那 12 版 DSH 上验证**。Linux/macOS 未实测；`cordis.patch.yml` 里
   `tool-bash`/`tool-pwsh` 用 `!!js process.platform` 条件禁用，换平台自己核 roster。
 - 预设工具表与宿主 `standard` 逐行一致，没有按需加载层：宿主那份没有的工具，这里也没有。
 - 提示词每请求全量发送：N2 约 39.6 KB 正文（含包装后占用更多上下文）。省钱就保持

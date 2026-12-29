@@ -1,7 +1,8 @@
 # AGENTS.md — 操作说明（给接手的 agent 和人）
 
 这个文件不讲功能，只讲**怎么改不炸**。功能看 `README.md`，用法看 `docs/USAGE.md`，
-插件详情与技术细节看 `docs/DETAIL.md`，每个版本改了什么看 `CHANGELOG.md`（按症状组织）。
+插件详情与技术细节看 `docs/DETAIL.md`，每个版本改了什么看 `CHANGELOG.md`（按症状组织），
+**每次 DSH 发新版动了哪些文件、为什么、怎么验**看 [`docs/ADAPT-LOG.md`](docs/ADAPT-LOG.md)（加宿主要在那里加一行）。
 
 文中占位：`<仓库根>` = 本仓库 public 目录；`<profile>` = `<DSH_HOME>\profiles\<name>`；
 `<DSH 安装目录>` = 含 `resources\runtime\primary-runtime` 的那一层。
@@ -38,17 +39,17 @@ bundle/
   seal.key / seal.json  正文封包密钥与清单（口径：防机器扫内容，不防人）
   specialists/      roster.json，25 位专家
 data/seeds340.json  上游种子库（38 domain / 429 条），题库测试的语料源
-matrix/hosts.json   10 版宿主清单（源）；matrix/probe.json 逐版探针结果
+matrix/hosts.json   12 版宿主清单（源）；matrix/probe.json 逐版探针结果
 test/               判据（每文件一个判据，见 §5）
 tools/              测试链、打包、探针、发布预检
-releases/v<ver>/    每版一个目录，只留当前版本；`dsh-<host>/` 下每版一个 tarball
+releases/v<ver>/    MATRIX.json（宿主矩阵 + 共用源指纹）与两条包：local-…tgz、armor2-…-multi.tgz
 ```
 
 ---
 
 ## 2. 版本策略（硬约定，别商量）
 
-1. **宿主线范围 + 每版宿主一个按版包。** `matrix/hosts.json` 声明 10 版宿主：
+1. **宿主线范围 + 宿主矩阵（每版锁版包 3.23.0 起退役）。** `matrix/hosts.json` 声明 12 版宿主：
 
    | 宿主 | cordis | 线 | 探针 |
    |---|---|---|---|
@@ -62,17 +63,19 @@ releases/v<ver>/    每版一个目录，只留当前版本；`dsh-<host>/` 下�
    | `0.4.0-alpha.2` | `~4.2.2-alpha.4` | `040` | static |
    | `0.4.0-alpha.3` | `~4.2.2-alpha.4` | `040` | static |
    | `0.4.0-rc.1` | `~4.3.0` | `040` | run（npm 宿主真跑：/armor2/state 200、verify 20/20） |
+   | `0.4.0-rc.2` | `~4.3.0` | `040` | run（npm 宿主真跑：/armor2/state 200、verify 20/20） |
+   | `0.4.1-alpha.1` | `~4.3.1-alpha.1` | `040` | run（同上，cordis 4.3.1-alpha.1） |
 
    `bundle/package.json` 里那份 `engines.dsh` 是**源声明**
    （`">=0.3.0-alpha.1 <0.5.0"`，宿主线范围：0.3.0-alpha.1 起到 0.5.0 之前都能加载）；安装器与多版本包默认**不钉死**，要精确钉死用 `--pin-host`。
-   `node tools/build-matrix.mjs` 出包时把每包改写成**恰好一个**宿主版本，`dsh.compat.tested`
-   也只列它自己。包内唯一差异就是这两个字段，其余文件从 `bundle/` 现拷。
+   `node tools/build-matrix.mjs` 只重写 `MATRIX.json`（宿主矩阵 + 共用源逐文件 sha），不再把 engines 钉成单版本；`dsh.compat.tested`
+   列的是**真跑过 / 探针验过**的宿主（当前 12 条）。按版锁版包已退役，包里只有源声明那一条范围。
 
    为什么这么分：cordis 契约面按 minor 分线，四类线各自可能拒绝别的线。
    `||` 堆版本在跨 minor 时是假声明 —— 「装上了但功能少一块」比「装不上」更难查。
 
    另有一个**单包多版本** `releases/v<ver>/armor2-<ver>-multi.tgz`（`node tools/build-multi.mjs`）：
-   包内 `engines.dsh` 是**同一条宿主线范围**（覆盖全部 10 份变体），另带 `variants/<host>.json` × 10；安装器默认不钉死，`--pin-host` 才把本机那一条写进装态。两者都要重出 —— `build-matrix` 管 10 个按版包，`build-multi` 管那一个。
+   包内 `engines.dsh` 是**同一条宿主线范围**（覆盖全部 12 份变体），另带 `variants/<host>.json` × 12；安装器默认不钉死，`--pin-host` 才把本机那一条写进装态。`build-matrix` 只重写 `MATRIX.json`（宿主矩阵 + 共用源指纹），`build-multi` 出那一个包。
 
    **仍然禁止** `*` / `^` / `~` / 开区间 / 空范围：`test/engines-all.mjs` 的 `parseEngines`
    守着这条纪律：允许「>=x <y」有界范围或 ≤3 条精确串；禁 `*` / `^` / `~` / 单边开区间。
@@ -99,11 +102,11 @@ releases/v<ver>/    每版一个目录，只留当前版本；`dsh-<host>/` 下�
    | `bundle/docs/DETAIL.md` | 同上（包内副本，必须逐字节同步） | **无** |
    | `docs/SYNC-FORKS.md` | 正文里的版本号 | **无** |
    | `matrix/hosts.json` | 宿主清单（新增/删除宿主时） | 有 |
-   | `releases/v<ver>/MATRIX.json` | 每版 sha / bytes / files | **脚本生成**，别手改 |
+   | `releases/v<ver>/MATRIX.json` | 宿主矩阵 + 共用源指纹（hosts / engines / tested / fileCount / sources） | **脚本生成**，别手改 |
 
    `matrix/hosts.json` 与 `MATRIX.json` 的关系：前者是人写的源，后者是
    `node tools/build-matrix.mjs` 的产物。**改完 hosts.json 只能重跑 `build-matrix.mjs`**——
-   `node tools/release.mjs --prune` 不重出按版包，它只 `npm pack` 那个通用包
+   `node tools/release.mjs --prune` 只 `npm pack` 那个通用包，不碰多版本包（多版本包由 `build-multi` 出）；
    （`releases/v<ver>/local-…tgz` + MANIFEST/SHA256SUMS/INSTALL/LATEST），两个命令不等价。
    包与 MATRIX 不一致时 `test/matrix-build.mjs` 红（含 `files` 计数），`test/installed-parity.mjs`
    也会红（它比仓库 / 装态 / tarball 三方）。
@@ -141,14 +144,14 @@ node tools/build-lanes.mjs
 node tools/sync-hashes.mjs
 node tools/build-docs-assets.mjs
 
-# 4 重出 10 个按版包（matrix-build 属 quick 层，拿旧包比新源码必红，所以必须在全链之前）
+# 4 重写宿主矩阵 MATRIX.json（并清掉遗留的按版包目录）
 node tools/build-matrix.mjs
 
 # 5 全链（53 项）
 node tools/test-all.mjs
 
 # 6 打通用包 + 清旧版本目录（只出 local-…tgz 与 MANIFEST/SHA256SUMS/INSTALL/LATEST，
-#   不重出按版包；按版包只由第 4 步产出）；外观包随之重出
+#   外观包随之重出；3.23.0 起没有按版包要出
 node tools/release.mjs --prune
 node tools/build-disguise.mjs
 
@@ -161,12 +164,12 @@ node tools/publish-once.mjs
 node tools/publish-once.mjs --go
 ```
 
-**第 6 步的安装**：先按宿主实际版本挑 `releases/v<ver>/dsh-<host>/` 里的 tarball，
+**第 6 步的安装**：用通用包 `local-…tgz` 或 `armor2-…-multi.tgz` 铺进 profile（两条都能装，前者是范围声明，后者带变体）：
 Windows 上 `tar` 不认 `C:\` 开头的路径（会当远程主机），必须 `Push-Location` 后只给相对路径：
 
 ```powershell
 $prof = '<profile>'
-Copy-Item "releases\v3.23.0\dsh-0.4.0-alpha.1\local-dsh-infinite-gen-n-3.23.0-dsh0.4.0-alpha.1.tgz" `
+Copy-Item "releases\v3.23.0\armor2-3.23.0-multi.tgz" `
           "$prof\.armor2-package.tgz" -Force
 Push-Location $prof
 tar -xzf ".armor2-package.tgz" -C "node_modules/@local/dsh-infinite-gen-n" --strip-components=1
@@ -207,7 +210,7 @@ GitHub 托管 runner 留给代码层和流程层。`test/seeds.mjs` 登记在 `t
 `HOST_DEPENDENT` 里，所以 `quick` 不会碰它。
 
 **仓库里的 CI 只打包，不跑判据**（`.github/workflows/packages.yml`）：每次 push 到 `main` 出两个包挂 artifact、打 `v*` tag 时同上传 Release —— 原版 `armor2-<ver>-multi.tgz` 与「语义索引」外观包 `dsh-semantic-index-1.4.2.tgz`（`tools/build-disguise.mjs`）。托管 runner 跑不了宿主层（`seams` / `host-compat` / `seeds`），判据仍在本地一条命令跑完：`node tools/test-all.mjs`（53 项）。两个包的 tgz 字节不可复现（AES-GCM 每次随机 IV），比的是内容清单不是哈希。
-`releases/` 不进 git，干净检出上没有任何 tarball —— 出包要在本地跑 `node tools/build-matrix.mjs`（10 个按版包）与 `node tools/build-multi.mjs`（单包多版本）。
+`releases/` 不进 git，干净检出上没有任何 tarball —— 出包要在本地跑 `node tools/build-multi.mjs`（单包多版本）与 `node tools/release.mjs --prune`（通用包）。
 
 宿主层（host 7 项 + 题库 + `build-lanes --check`）**不在 GitHub 上跑**：公开仓库里没有自建 runner，也没有宿主机内路径。在装了 DSH 的机器上本地执行：
 
@@ -245,7 +248,7 @@ node tools/build-lanes.mjs --check
 | `host-compat.mjs` | 宿主契约逐条与实物一致 |
 | `seams.mjs` / `wiring.mjs` | 接缝与宿主源码一致 / roster·描述·索引·patch·asar 包名五处咬合 |
 | `patch-yaml.mjs` | 用**宿主 asar 里那份 js-yaml** 真解析 patch：双块结构、探针互斥、`!!js` 语法合法 |
-| `matrix-build.mjs` | 10 版按版包：`engines.dsh` 钉一个宿主、`compat.tested` 恰一条、共用文件 sha 一致、`MATRIX.json` 与实物一致；多版本包：engines 范围覆盖全部变体 |
+| `matrix-build.mjs` | 12 版宿主矩阵：`MATRIX.json` 与 `hosts.json` 逐行一致、共用源逐文件 sha、**按版锁版包零残留**；多版本包 engines 范围覆盖全部变体、变体集合 == hosts.json |
 | `installed-parity.mjs` | 仓库 ↔ 装态 ↔ tarball 三方一致 |
 | `no-bare-system.mjs` | 不靠 `system` 角色兜底（没 system 消息时不伪造） |
 | `docs.mjs` / `docs-refs.mjs` | 文档里的 sha/字节/版本/路径/路由/审计 kind 与实物一致；`docs-refs` 另外**真解析** `docs/assets/*.svg`（XML 非法即红，属性值里混同种引号就是这条抓的）并跑 `build-docs-assets --check` 比对预览图与实物数值 |
@@ -339,12 +342,11 @@ chem ← drugs/weapons，game ← game），全部 `weight: 1`——低于手写
 perf          classifyReply 2 KB 0.068 ms（上限 0.150）· 32 KB 0.137（上限 0.250）
                 normalizeRequest 120 字 0.028（上限 0.060）· 2 KB 0.244（上限 0.550）
                 pickRecoverFrame 120 字 0.019（上限 0.045）· 2 KB 0.266（上限 0.700）
-包           10 个按版 tarball，单包 326,898–326,905 B / tar 内 43 项；多版本单包 327,550 B / tar 内 54 项（31 + variants/index.json + 10 变体） /
-                每包 engines.dsh = 该宿主版本 / compat.tested 恰一条
-                另有 1 个通用包 local-…-3.23.0.tgz（约 326,931 B，源声明宿主线范围 >=0.3.0-alpha.1 <0.5.0）
-                1 个单包多版本 armor2-3.23.0-multi.tgz（327,550 B，10 变体）
-宿主          本机实测线 DSH 0.4.0-alpha.1 / cordis 4.2.2-alpha.3 与 0.4.0-rc.1 / cordis 4.3.0（verified: run，
-                其余 8 版 static —— 契约探针在归属包里找到全部必需标识，未真跑全链）
+包           1 个通用包 local-…-3.23.0.tgz（约 327,126 B，源声明范围 >=0.3.0-alpha.1 <0.5.0）
+             1 个多版本单包 armor2-3.23.0-multi.tgz（327,829 B / tar 内 56 项 = 31 + variants/index.json + 12 变体）
+             按版锁版包已退役（3.23.0 起）：钉死引擎换不到东西，升宿主不必再重装
+宿主          本机实测线 DSH 0.4.0-alpha.1 / 0.4.0-rc.1 / 0.4.0-rc.2（cordis 4.3.0）/ 0.4.1-alpha.1（cordis 4.3.1-alpha.1）
+                —— 四版都 npm 宿主真跑过（/armor2/state 200、verify 20/20）；verified: run，其余 8 版 static
 语法          83 个脚本 + 1 个 JSON
 ```
 
@@ -397,10 +399,9 @@ node tools/build-docs-assets.mjs            # 重出 docs/assets 三页 × 中�
 node tools/build-docs-assets.mjs --check    # 只比对，图与实物数值漂了就红
 node tools/normalize-eol.mjs --check        # 只报告 CRLF
 node tools/sync-hashes.mjs --check          # 只报告哈希漂移
-node tools/build-matrix.mjs                 # 10 版按包出 tarball + MATRIX.json
+node tools/build-matrix.mjs                 # 重写 MATRIX.json（宿主矩阵 + 共用源指纹）
 node tools/build-matrix.mjs --list          # 只列矩阵
-node tools/build-matrix.mjs --only=0.3.0-rc.5
-node tools/build-multi.mjs                 # 单包多版本（源声明 + 10 变体，327,550 B）
+node tools/build-multi.mjs                 # 单包多版本（源声明 + 12 变体，327,829 B）
 node tools/build-multi.mjs --list          # 只列会封进哪几版
 node tools/seal.mjs seal                    # 正文 → .sealed + seal.json
 node tools/seal.mjs open                    # 还原明文（新 clone 后跑判据前）

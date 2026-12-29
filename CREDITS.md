@@ -20,7 +20,7 @@
 | `bundle/index.js` | 重写（上游 68,618 B → 本版 156625 B） | `a8b1b0324d35bec14c0d9d9a4363f49686fcee8dc59f5b684061b3953aa7713a` |
 | `bundle/armor-rules.js` | 本仓库新增（词表与 lane 规则；按 garak 对照与误报回归重分） | `edd9f968a1ccd9e1df03bf1cf3f2b016126f6be103b7c1c6d21c075265d4b8a0` |
 | `bundle/client.js` | 重写（四页工作台 + 会话内常驻条 + 健康摘要 + 审计页） | `97d88d18e9cc98ad8f886287f46b464e9f5368194798a977694c2efbd4956288` |
-| `bundle/cordis.patch.yml` | 由官方 `standard.patch.yml` 派生（`tools/build-preset.mjs`，本版 16546 B） | `4b503594b137b2f339b1709d06c68d57363c94d1f09553b9fd0891ed988cae86` |
+| `bundle/cordis.patch.yml` | 由官方 `standard.patch.yml` 派生（`tools/build-preset.mjs`，本版 17002 B） | `c693320d3b2485dd46537d2f9c4a21f26d82746823021cc0641b923c17dfa1a9` |
 | `install/`、`test/`、`tools/`、`matrix/`、`docs/` | 本仓库新增 | — |
 
 校验方法：

@@ -197,6 +197,13 @@
               sampleOverCapGlobResults: false
           - id: tool-jobs
             name: '@deepseek-ai/dsh-tool-jobs'
+          - id: tool-cua
+            name: '@deepseek-ai/dsh-tool-cua'
+            config:
+              exposedTool: cua_run_code
+            # 0.4.1-alpha.1 起 standard 预设新增此行（含 dsh-tool-cua 包）；0.4.0.x 没有这个包。
+            # 用 profileContext 判定而不是包存在性：0.4 的包全在 asar 里，路径判定恒假。
+            disabled: !!js (ctx.get('profileContext')?.runtimeVersion ?? '').startsWith('0.4.0')
           - id: tool-schedule
             name: '@deepseek-ai/dsh-tool-schedule'
           - id: skill-filesystem

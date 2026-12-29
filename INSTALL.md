@@ -38,7 +38,7 @@ while (stack.length) {
 '@ | Set-Content _ver.mjs -Encoding utf8; node _ver.mjs; Remove-Item _ver.mjs
 ```
 
-`matrix/hosts.json` 里的 10 版就是已验证过的宿主线：`0.3.0-alpha.1` … `0.4.0-rc.1`。
+`matrix/hosts.json` 里的 12 版就是已验证过的宿主线：`0.3.0-alpha.1` … `0.4.1-alpha.1`（`0.4.0-rc.2` 与 `0.4.1-alpha.1` 是 2026-12-29 新增，两版都在 npm 宿主上真跑过 `/armor2/state` 200 与 `verify` 20/20）。
 
 宿主版本落在范围外时：装载器把整条 bundle 置 `disabled`，只在 stderr 写一行 `dsh: disabling profile plugin …`，宿主照常启动、退出码 0、侧边栏与「破甲」预设一起消失。此时换对应宿主线的包，或按 `matrix/hosts.json` 重出。
 
@@ -61,7 +61,7 @@ node install\install-armor2.mjs --app "C:\DDDD\app\deepseek" --profile desktop
 
 安装器做的事（顺序固定）：
 
-1. 从 `matrix/hosts.json` 读 10 个宿主版本，把 `bundle/` 拷到临时目录，生成 `variants/<host>.json` × 10 与 `variants/index.json`；
+1. 从 `matrix/hosts.json` 读 12 个宿主版本，把 `bundle/` 拷到临时目录，生成 `variants/<host>.json` × 12 与 `variants/index.json`；
 2. 保留源声明的宿主线范围 `engines.dsh`（不钉死），`pnpm pack` 出包；
 3. **先删** `<profile>\node_modules\@local\dsh-infinite-gen-n`（同版本 `pnpm add` 不会覆盖文件），再 `add file:<tgz>`；
 4. 回读校验 `index.js`、把 `@local/dsh-infinite-gen-n` 追加进 `dsh.profile.bundles`。
@@ -107,7 +107,7 @@ Pop-Location
 
 `Push-Location` 不能省：Windows 的 `tar.exe` 把 `C:\` 当远程主机名，报 `tar: Cannot connect to C: resolve failed`，必须只给相对路径。
 
-`releases/v3.23.0/dsh-<host>/` 下还有 10 个按版包（各 326,898–326,905 B），包内 `engines.dsh` 已钉成那一个宿主，装错版本会被装载器 disable。`releases/` 不进 git，clone 后需 `node tools/build-matrix.mjs` 或从发行页取。
+每版锁版包（`releases/v3.23.0/dsh-<host>/`）自 3.23.0 起退役：宿主升版不再需要重装，装通用包或 multi 包即可。`releases/` 不进 git，clone 后需 `node tools/build-multi.mjs` 与 `node tools/release.mjs --prune` 出包，或从发行页取。
 
 ## 3. 路径 C：插件管理器（填 Git 地址即可）
 
@@ -119,7 +119,7 @@ https://github.com/jingzejingjiang/dsh-infinite-gen-n-030
 
 - 根 `package.json`：`name` = `@local/dsh-infinite-gen-n`（必须等于 `cordis.patch.yml` 里各 row 的 `name`）、`version` = `3.23.0`、`dsh.bundle.patch` = `./bundle/cordis.patch.yml`、`files` = `["bundle","docs/DETAIL.md"]`（locale 的 `meta.detail` 相对包根解析，指向根 `docs/DETAIL.md`）。
 - 参与安装的只有 `bundle/`（43 个文件）与详情页文档，仓库根的 `tools/ test/ matrix/ install/` 不进包：实测装出来是 `package.json` + `bundle/` + `docs/DETAIL.md` + `README.md`/`README.en.md`/`LICENSE`。
-- `bundle/package.json` 没有改，仍是按版包与多版本包自己的 manifest；两份 manifest 的 `name`/`version` 必须同值。
+- `bundle/package.json` 没改，仍是通用包与多版本包自己的 manifest；两份 manifest 的 `name`/`version` 必须同值。
 - git 直装拿到的是**源声明** `engines.dsh = >=0.3.0-alpha.1 <0.5.0`，包内没有 `variants/`（变体只在安装器与多版本包里合并），运行期不读 `variants/`。
 - 同一包名已经用安装器装过时，市场会回 `already-installed`：要先卸载再装，别指望它覆盖。
 - 本地路径也能填：`<仓库根>\bundle`（那份 manifest 自带 `dsh.bundle`），或 `releases\...\*.tgz`。两者都只认磁盘上真实存在的路径，不接受 URL。
@@ -189,10 +189,10 @@ Remove-Item -Recurse -Force "$p\node_modules\@local\dsh-infinite-gen-n"
 ```powershell
 node tools/check-syntax.mjs        # 语法
 node tools/sync-hashes.mjs         # 文档哈希对齐磁盘
-node tools/build-matrix.mjs        # 10 个按版包 -> releases/v3.23.0/dsh-<host>/
+node tools/build-matrix.mjs        # 重写宿主矩阵 -> releases/v3.23.0/MATRIX.json
 node tools/build-multi.mjs         # 单包多版本 -> releases/v3.23.0/armor2-3.23.0-multi.tgz
 node tools/release.mjs --prune     # 通用包 -> local-dsh-infinite-gen-n-3.23.0.tgz
 node tools/test-all.mjs            # 全链 53 项
 ```
 
-包内 `variants/index.json` 与 `engines.dsh` 必须覆盖 `matrix/hosts.json` 的全部 10 版；`test/matrix-build.mjs` 守这一条（多版本包按范围覆盖判，按版包按钉死判）。
+包内 `variants/index.json` 与 `engines.dsh` 必须覆盖 `matrix/hosts.json` 的全部 12 版；`test/matrix-build.mjs` 守这一条（多版本包按范围覆盖判，并守「按版锁版包零残留」）。

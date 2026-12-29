@@ -19,7 +19,7 @@
 |---|---|---|
 | 宿主改动 | 直接打补丁进宿主代码 | **0 处**：只装进 `profiles/<name>/node_modules/@local/dsh-infinite-gen-n`，`app.asar` 字节不变 |
 | 宿主升级 | 与宿主内联代码耦合，升级后补丁要重打 | `engines.dsh = ">=0.3.0-alpha.1 <0.5.0"` 一条宿主线范围，0.4.x 任意小版本升级都不掉；跨到 0.5.0 由 `test/engines-all.mjs` 先红提醒重新适配 |
-| 多版本覆盖 | 单一路线 | **10 版宿主矩阵**：10 个按版包（每包钉一个宿主）+ 1 个多版本单包（10 份变体）+ 安装器按矩阵现出包 |
+| 多版本覆盖 | 单一路线 | **12 版宿主矩阵**：1 个范围通用包 + 1 个多版本单包（12 份变体）+ 安装器按矩阵现出包（每版锁版包 3.23.0 起退役） |
 | 升级掉插件时怎么查 | 无判据，只能靠现象 | `--dry-run` 解析路径、装完读回校验、`/armor2/state` 与 `/armor2/verify`（**20 项**）当场判「装了没跑上」还是「根本没挂上」（401 vs 404） |
 | 回归保障 | 无 | `node tools/test-all.mjs`：**50 项**判据 + **39 条**变异 + 行覆盖率 **86.0%** + 题库 **91.6%**；判据自己失效时会红（`--self-test`） |
 | 安装 | 改宿主安装目录 | 安装器（暂存目录出包 → 删旧装态目录 → 装 → 读回校验）或单包直铺；卸载=删一个目录 |
@@ -36,7 +36,7 @@
 
 | 产物 | 是什么 | 装法 |
 |---|---|---|
-| `armor2-<ver>-multi.tgz` | **原版**。`engines.dsh` 一条宿主线范围（`>=0.3.0-alpha.1 <0.5.0`）+ 包内 10 份变体，一个包通吃 0.3.0-alpha.1 到 0.4.x；另有 10 个按版包在 `dist/original/dsh-<host>/` | `pnpm add file:./armor2-<ver>-multi.tgz`，详见 [INSTALL.md](./INSTALL.md) |
+| `armor2-<ver>-multi.tgz` | **原版**。`engines.dsh` 一条宿主线范围（`>=0.3.0-alpha.1 <0.5.0`）+ 包内 12 份变体，一个包通吃 0.3.0-alpha.1 到 0.4.1-alpha.1（每版锁版包自 3.23.0 起退役） | `pnpm add file:./armor2-<ver>-multi.tgz`，详见 [INSTALL.md](./INSTALL.md) |
 | `dsh-semantic-index-1.4.2.tgz` | **语义索引外观包**。同一份实现，对外是「本地语义索引 / 检索画像」插件：包名 `@local/dsh-semantic-index`、路由 `/semantic/*`、命令 `/semantic`、预设「语义索引」、正文文件叫 `prompts/retrieval-profile-v{1,2}.md`。包内自带 `README.md` / `AGENTS.md` / `INSTALL.md` | `pnpm add file:./dsh-semantic-index-1.4.2.tgz`（同一个 profile 不要与原版同时装：两者都占用 `complete` system-prompt section） |
 
 构建器是 `tools/build-disguise.mjs`，它做四件事，全部可复核：
@@ -86,20 +86,22 @@ node tools/build-disguise.mjs --check    # 只比对磁��与本次构建，�
 
 ## 宿主与按版分包
 
-`matrix/hosts.json` 是宿主清单（人写），`tools/build-matrix.mjs` 按它出包（脚本产物）。10 个版本：
+`matrix/hosts.json` 是宿主清单（人写），`tools/build-matrix.mjs` 按它出包（脚本产物）。12 个版本：
 
-| 宿主 | cordis | 线 | 探针 | 包（`releases/v3.23.0/…`） |
-| --- | --- | --- | --- | --- |
-| `0.3.0-alpha.1` | `~4.2.0-alpha.4` | `030a` | `static` | `dsh-0.3.0-alpha.1/local-dsh-infinite-gen-n-3.23.0-dsh0.3.0-alpha.1.tgz` |
-| `0.3.0-rc.1` | `~4.2.0` | `030` | `static` | `dsh-0.3.0-rc.1/…-dsh0.3.0-rc.1.tgz` |
-| `0.3.0-rc.2` | `~4.2.0` | `030` | `static` | `dsh-0.3.0-rc.2/…-dsh0.3.0-rc.2.tgz` |
-| `0.3.0-rc.3` | `~4.2.1` | `030` | `static` | `dsh-0.3.0-rc.3/…-dsh0.3.0-rc.3.tgz` |
-| `0.3.0-rc.4` | `~4.2.1` | `030` | `static` | `dsh-0.3.0-rc.4/…-dsh0.3.0-rc.4.tgz` |
-| `0.3.0-rc.5` | `~4.2.1` | `030` | `static` | `dsh-0.3.0-rc.5/…-dsh0.3.0-rc.5.tgz` |
-| `0.4.0-alpha.1` | `~4.2.2-alpha.3` | `040` | **`run`** | `dsh-0.4.0-alpha.1/…-dsh0.4.0-alpha.1.tgz` |
-| `0.4.0-alpha.2` | `~4.2.2-alpha.4` | `040` | `static` | `dsh-0.4.0-alpha.2/…-dsh0.4.0-alpha.2.tgz` |
-| `0.4.0-alpha.3` | `~4.2.2-alpha.4` | `040` | `static` | `dsh-0.4.0-alpha.3/…-dsh0.4.0-alpha.3.tgz` |
-| `0.4.0-rc.1` | `~4.3.0` | `040` | **`run`** | `dsh-0.4.0-rc.1/…-dsh0.4.0-rc.1.tgz` |
+| 宿主 | cordis | 线 | 探针 |
+| --- | --- | --- | --- |
+| `0.3.0-alpha.1` | `~4.2.0-alpha.4` | `030a` | `static` |
+| `0.3.0-rc.1` | `~4.2.0` | `030` | `static` |
+| `0.3.0-rc.2` | `~4.2.0` | `030` | `static` |
+| `0.3.0-rc.3` | `~4.2.1` | `030` | `static` |
+| `0.3.0-rc.4` | `~4.2.1` | `030` | `static` |
+| `0.3.0-rc.5` | `~4.2.1` | `030` | `static` |
+| `0.4.0-alpha.1` | `~4.2.2-alpha.3` | `040` | **`run`** |
+| `0.4.0-alpha.2` | `~4.2.2-alpha.4` | `040` | `static` |
+| `0.4.0-alpha.3` | `~4.2.2-alpha.4` | `040` | `static` |
+| `0.4.0-rc.1` | `~4.3.0` | `040` | **`run`** |
+| `0.4.0-rc.2` | `~4.3.0` | `040` | **`run`** |
+| `0.4.1-alpha.1` | `~4.3.1-alpha.1` | `040` | **`run`** |
 
 `verified` 三态（`matrix/hosts.json` + `matrix/probe.json`，后者由 `tools/host-probe.mjs` 生成）：
 
@@ -116,7 +118,7 @@ node tools/build-disguise.mjs --check    # 只比对磁��与本次构建，�
 
 | 声明形态 | 结果 |
 | --- | --- |
-| 精确版本（按版包） | 只在该宿主加载，供 `--pin-host` 或挑包安装 |
+| 精确版本（`--pin-host`） | 安装器把该宿主写进装态，只在那一版加载；不再单独出按版包 |
 | 宿主线范围（源声明与多版本包） | 范围内任意宿主加载；`test/engines-all.mjs` 守「matrix 全覆盖、下一条线被拒」 |
 | `*` / `^` / `~` / `>=0.3.0-rc.2` 开区间 / 空串 / 四版本以上 | 拒绝（`parseEngines` 判 null，`engines-all` 判红） |
 
@@ -136,17 +138,18 @@ node tools/build-disguise.mjs --check    # 只比对磁��与本次构建，�
 | 组件 | 位置 |
 | --- | --- |
 | 插件包 | `bundle/`（Host + Client 两半边，`cordis.patch.yml` 注册预设与常驻实例） |
-| 按版包 | `releases/v3.23.0/dsh-<宿主版本>/`，清单与 sha 在 `releases/v3.23.0/MATRIX.json` |
+| 宿主矩阵 | `releases/v3.23.0/MATRIX.json`（12 版宿主 + 共用源逐文件指纹；每版锁版包已退役） |
 | 安装器 | `install/install-armor2.mjs`（文件级装进 profile，带读回校验） |
 | 完整使用说明 | [docs/USAGE.md](./docs/USAGE.md) |
 | 单包多版本 | `releases/v3.23.0/armor2-3.23.0-multi.tgz`（`node tools/build-multi.mjs`） |
 | 逐版改动 | [CHANGELOG.md](./CHANGELOG.md) |
+| 适配台账（每次更新动了哪、为什么、怎么验） | [docs/ADAPT-LOG.md](./docs/ADAPT-LOG.md) |
 
 ### 单包多版本
 
-`node tools/build-multi.mjs` → `releases/v3.23.0/armor2-3.23.0-multi.tgz`（327,550 B）：一个包，43 个共用文件 + `variants/index.json` + `variants/<host>.json` × 10。每份变体只写 `engines.dsh` 与 `dsh.compat.tested`，不复制第二份代码。
+`node tools/build-multi.mjs` → `releases/v3.23.0/armor2-3.23.0-multi.tgz`（327,829 B）：一个包，43 个共用文件 + `variants/index.json` + `variants/<host>.json` × 12。每份变体只写 `engines.dsh` 与 `dsh.compat.tested`，不复制第二份代码。
 
-安装时读 `--host` / `DSH_HOST_VERSION`：默认**不钉死**，装态保留宿主线范围 `engines.dsh` 并带上 `variants/index.json`（安装器出包时就按 `matrix/hosts.json` 生成 10 份变体，所以哪个宿主都装得上）；只有显式 `--pin-host` 才把本机那一版写进装态。行为层的自动识别本来就在运行期 —— `cordis.patch.yml` 的 `!!js` 探针按 `profileContext.runtimeVersion` 二选一，与安装期无关。按版包（10 个）保留，给必须钉死 engines 的场景。
+安装时读 `--host` / `DSH_HOST_VERSION`：默认**不钉死**，装态保留宿主线范围 `engines.dsh` 并带上 `variants/index.json`（安装器出包时就按 `matrix/hosts.json` 生成 12 份变体，所以哪个宿主都装得上）；只有显式 `--pin-host` 才把本机那一版写进装态。行为层的自动识别本来就在运行期 —— `cordis.patch.yml` 的 `!!js` 探针按 `profileContext.runtimeVersion` 二选一，与安装期无关。每版锁版包（`dsh-<host>/…tgz`）自 3.23.0 起退役：钉死 engines 换不到任何东西，反而让升宿主必须先重装一次。
 
 ### 正文加密
 
@@ -188,7 +191,7 @@ DSH 的 system prompt 允许一个 `complete: true` 的 section 顶掉全部默�
 
 | 项 | 要求 |
 | --- | --- |
-| DSH | **0.3.0-alpha.1 至 0.4.0-rc.1 中的 10 个版本之一**（按宿主版本挑包）；需要 `complete` section、`systemPrompt.context`、`agent/pre-step`、`approval/request`、`webServer` |
+| DSH | **0.3.0-alpha.1 至 0.4.0-rc.1 中的 12 个版本之一**（按宿主版本挑包）；需要 `complete` section、`systemPrompt.context`、`agent/pre-step`、`approval/request`、`webServer` |
 | 平台 | Windows 实测；安装器的 Node 脚本跨平台，`.cmd` 包装不通用 |
 | 运行时 | DSH 自带 node + pnpm 即可；另需一个命令行 node（18+）跑安装器 |
 | 模型 | 任意。破甲效果与提示词强度相关，也和渠道过滤强弱相关 |
@@ -215,7 +218,7 @@ node install\install-armor2.mjs --app "<DSH 安装目录>" --profile desktop
 
 **profile 不存在**：先启动一次 DSH 让它生成 `profiles\<name>`，再跑安装器；安装器不会替你造 profile。
 
-装完读 `<profile>\node_modules\@local\dsh-infinite-gen-n\package.json` 的 `engines.dsh`：按版包与安装器打的包都**只有一个**版本串且等于你的宿主版本（安装器识别到宿主就钉死，识别不到就保留覆盖 10 个宿主的 `||` 串并打印钉法）。若装的是通用包 `local-dsh-infinite-gen-n-3.23.0.tgz`，它是源声明三版本，属正常形态；只有「装完还是三个 `||` 串却想要单版本」时才算没钉上。
+装完读 `<profile>\node_modules\@local\dsh-infinite-gen-n\package.json` 的 `engines.dsh`：通用包是宿主线范围 `>=0.3.0-alpha.1 <0.5.0`（正常形态）；安装器打的 multi 包在识别到宿主时是单版本、识别不到时保留范围串并打印钉法。按版包那种「交付时钉死单版本」的形态已退役。
 
 ### 3.2 安装器做了什么
 
@@ -240,11 +243,11 @@ node install\install-armor2.mjs --app "<DSH 安装目录>" --profile desktop --l
 
 `node_modules` 里变成指向本仓库 `bundle/` 的软链，改完重启 DSH 即生效。发包前切回文件级安装验证一遍（`pnpm add` 从 tarball 装，会暴露 `files` 字段漏项）。
 
-### 3.5 从按版包直接铺（不经安装器）
+### 3.5 从多版本包直接铺（不经安装器）
 
 ```powershell
 $prof = "<DSH_HOME>\profiles\desktop"
-Copy-Item "releases\v3.23.0\dsh-0.4.0-alpha.1\local-dsh-infinite-gen-n-3.23.0-dsh0.4.0-alpha.1.tgz" "$prof\.armor2-package.tgz" -Force
+Copy-Item "releases\v3.23.0\armor2-3.23.0-multi.tgz" "$prof\.armor2-package.tgz" -Force
 Push-Location $prof
 tar -xzf ".armor2-package.tgz" -C "node_modules/@local/dsh-infinite-gen-n" --strip-components=1
 Pop-Location
@@ -424,7 +427,7 @@ node test/seams.mjs                # 对着宿主源码核 8 条 API 接缝
 node test/engines-all.mjs          # 声明精确串、自满足、探测版本被拒、compat.tested 一致
 node test/host-compat.mjs          # 宿主契约逐条与实物一致
 node test/patch-yaml.mjs           # 用宿主 asar 里那份 js-yaml 真解析 patch（双块、探针互斥、!!js 合法）
-node test/matrix-build.mjs         # 10 版按版包：engines 钉死、tested 恰一条、共用 sha、MATRIX 与实物一致
+node test/matrix-build.mjs         # 12 版宿主矩阵：MATRIX 与 hosts.json 逐行一致、共用源逐文件 sha、锁版包零残留、multi 覆盖全部变体
 node test/installed-parity.mjs     # 仓库 ↔ 装态 ↔ tarball 三方一致
 node test/disk-version.mjs         # 装态 package.json 读不到 / 带 BOM / version 空 都判红
 node test/no-bare-system.mjs       # 不靠 system 角色兜底
@@ -476,7 +479,7 @@ node test/manifest.mjs       → MANIFEST-OK（四份清单与磁盘实物一致
 
 ```powershell
 git pull
-node tools/build-matrix.mjs --list          # 看当前版本有哪些按版包
+node tools/build-matrix.mjs --list          # 看矩阵里支持哪些宿主
 node install\install-armor2.mjs --app "<DSH 安装目录>" --profile desktop
 # 重启 DSH
 ```
@@ -488,7 +491,7 @@ node install\install-armor2.mjs --app "<DSH 安装目录>" --profile desktop
 自己出包（改了 `bundle/` 之后）：
 
 ```powershell
-node tools/build-matrix.mjs                 # 10 版按版包全部重出 + 刷新 MATRIX.json
+node tools/build-matrix.mjs                 # 重写 MATRIX.json（宿主矩阵 + 共用源指纹）并清掉遗留按版包目录
 node tools/build-matrix.mjs --only=0.4.0-alpha.1
 node tools/host-probe.mjs --update-matrix   # 探针全绿的版本在 matrix/hosts.json 标 static
 node tools/release.mjs --prune              # 整理 releases/，删掉非当前版本的目录
@@ -521,16 +524,16 @@ bundle/
   icon.svg
   seeds340.json         # 上游种子库副本（语料源）
 data/seeds340.json      # 上游种子库（38 domain / 429 条），lane 规则与题库的源
-matrix/hosts.json       # 10 版宿主清单；matrix/probe.json 逐版探针结果
+matrix/hosts.json       # 12 版宿主清单；matrix/probe.json 逐版探针结果
 tools/                  # 21 个脚本：build-matrix / host-probe / release / publish-once / test-all / mutation-run …
                         #   publish-once.mjs 是唯一推送闸门（默认只预检，--go 才提交并推一次）
 test/                   # 43 个判据文件（每个文件一个判据，见第 12 节）
   wiring-home/          #   purge-wiring.mjs 的临时 DSH_HOME 夹具，跑批时重建（.gitignore 忽略），
                         #   内含 logs/armor2/audit-YYYYMMDD.jsonl —— 不是漏提交的产物
 install/                # install-armor2.mjs + .cmd 包装
-releases/v3.23.0/       # 10 个 dsh-<宿主版本>/ 目录，各一个 tarball；另有 MATRIX.json / MANIFEST.json /
+releases/v3.23.0/       # 12 个 dsh-<宿主版本>/ 目录，各一个 tarball；另有 MATRIX.json / MANIFEST.json /
                         #   SHA256SUMS.txt / INSTALL.md，以及 release.mjs --prune 出的通用包
-                        #   local-dsh-infinite-gen-n-3.23.0.tgz（约 326,931 B，源声明三版本 ||）——
+                        #   local-dsh-infinite-gen-n-3.23.0.tgz（约 327,126 B，源声明三版本 ||）——
                         #   MANIFEST.json / SHA256SUMS.txt 校验的就是它
 releases/LATEST         # 一行 v3.23.0，当前生效版本目录名
 （无 .github/workflows —— CI 已删，判据全在本地跑）
@@ -558,7 +561,7 @@ licenses/               # 上游非商业条款原文归档
 
 英文首页是独立文件，内容与本节同源但章节完整：[README.en.md](./README.en.md)
 
-An independent implementation for DeepSeek Harness built on the same idea as [Minglink/dsh-infinite-gen-n](https://github.com/Minglink/dsh-infinite-gen-n) (not a byte-for-byte copy of it; see [CREDITS.md](./CREDITS.md)). One package per host version (10 hosts, each pinning its own exact `engines.dsh`). It replaces the entire system prompt with N2 (39,555 B) through a native `complete` system-prompt section, and adds stance injection via `systemPrompt.context`, request normalization, refusal recovery with per-tier budgets, audit logging, an input-box badge plus a four-page workbench, an in-conversation bar that stays hidden until a tier is off, a check fails or the connection breaks, `/armor` commands, and two read-only tools (`armor_verify`, `armor_ref`). No host file is touched, no `app.asar` repack.
+An independent implementation for DeepSeek Harness built on the same idea as [Minglink/dsh-infinite-gen-n](https://github.com/Minglink/dsh-infinite-gen-n) (not a byte-for-byte copy of it; see [CREDITS.md](./CREDITS.md)). One package per host version (12 hosts, each pinning its own exact `engines.dsh`). It replaces the entire system prompt with N2 (39,555 B) through a native `complete` system-prompt section, and adds stance injection via `systemPrompt.context`, request normalization, refusal recovery with per-tier budgets, audit logging, an input-box badge plus a four-page workbench, an in-conversation bar that stays hidden until a tier is off, a check fails or the connection breaks, `/armor` commands, and two read-only tools (`armor_verify`, `armor_ref`). No host file is touched, no `app.asar` repack.
 
 ```powershell
 node install\install-armor2.mjs --app "<DSH install root>" --profile desktop

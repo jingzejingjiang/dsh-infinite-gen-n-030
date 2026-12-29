@@ -161,7 +161,7 @@ function doRelease({ prune }) {
   const tested = (manifest.compat && manifest.compat.tested) || [];
   const install = `# ${PKG.name} ${VERSION}
 
-只挂到下面列出的宿主版本上。engines.dsh 是源声明（三条 ||），其它宿主请用 dsh-<host>/ 里对应的按版包，或 armor2-${VERSION}-multi.tgz（10 份变体），或直接跑 node install/install-armor2.mjs（它按 matrix/hosts.json 出包，哪个宿主都装得上）。
+只挂到下面列出的宿主版本上。engines.dsh 是源声明（宿主线范围）：任何宿主都用这一条包，或 armor2-${VERSION}-multi.tgz（12 份变体，安装器合并），或直接跑 node install/install-armor2.mjs（它按 matrix/hosts.json 建 variants）。
 
 ## 安装
 

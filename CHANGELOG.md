@@ -1,5 +1,114 @@
 # 更新日志
 
+## 3.23.0 结构调整 — 退役每版锁版包 + 建适配台账 + 修 0.4.1 预设漏行
+
+**做了什么**
+
+1. **退役「每版宿主一个钉死版本的按版包」**（`releases/v3.23.0/dsh-<host>/` 共 12 个目录）。
+   理由：`engines.dsh` 钉死单版本只换来「升宿主必须先重装一次」，契约面在 0.3.0-alpha.1 到
+   0.4.1-alpha.1 之间实测同构（`test/seams.mjs` / `test/host-compat.mjs` 逐条对着宿主源码验过），
+   钉死没有换来任何保护。交付改为两条包：
+   - `local-dsh-infinite-gen-n-3.23.0.tgz` —— 源声明宿主线范围 `>=0.3.0-alpha.1 <0.5.0`，43 文件
+   - `armor2-3.23.0-multi.tgz` —— 同一条范围 + `variants/` 12 份，安装器按 `matrix/hosts.json` 合并
+2. **`tools/build-matrix.mjs` 改写**：不再 `npm pack`、不再建 `_build/` 舞台，只写
+   `releases/v<ver>/MATRIX.json`，并主动删除遗留的 `dsh-*` 目录。`MATRIX.json` 换结构：
+   `{plugin, version, engines, tested, fileCount, sources{rel:sha}, hosts[{host,cordis,line,verified,patch}]}`。
+3. **`test/matrix-build.mjs` 重写**（14 条）：`MATRIX.json` 与 `hosts.json` 逐行一致、`sources` 逐项 sha 等于
+   `bundle/` 实物、`fileCount == sources 条数`、multi 包变体集合 == `hosts.json`，并新增一条
+   **「按版锁版包已退役：`releases` 下不许再有 `dsh-*` 目录、不许再有按版 tarball」**。
+4. **`test/docs-counts.mjs`**：2b 共用文件数改用 `matrix.fileCount`（旧 `packages[].files` 兜底）；
+   3 体积的按版包区间判定改成「已退役」；4 tar 项数只认 multi 包。
+5. **修 0.4.1-alpha.1 的预设漏行**（这是本轮重审抓到的真红）：宿主
+   `dsh-web-app/presets/standard.patch.yml` 新增 `tool-cua`（`@deepseek-ai/dsh-tool-cua`，
+   `config.exposedTool: cua_run_code`），位置在 `tool-jobs` 之后。我们的 `preset-armor-040` 块
+   必须逐位跟随，否则 `test/host-compat.mjs` 判「首个分歧位 9」。已在 `tool-jobs` 与 `tool-schedule`
+   之间插入该行，带条件
+   `disabled: !!js (ctx.get('profileContext')?.runtimeVersion ?? '').startsWith('0.4.0')`
+   —— 0.4.0.x 没有这个包，宿主 `dsh-app-boot` 的 `prepareProfileEntries → preflight → denial()`
+   对解析不出 manifest 的行只单行 disable + stderr，不会让整块 preset 挂载失败。
+6. **新建 `docs/ADAPT-LOG.md` 适配台账**：每次 DSH 发新版，记一行 ——
+   `宿主版本 | 发布日期 | cordis | 线 | 探针 | 本轮改了什么（文件） | 为什么 | 验证方式`。
+   已回填 12 版记录，并写明「一次适配只动六个面」（宿主清单 / 预设序列 / 契约接缝 / 引擎范围 /
+   交付包 / 文档计数）、加新宿主的完整命令序列、以及三条已知边界（0.5.0 会整层 disable、
+   asar 里包路径判定恒真、`!!js` 探针不要以 `String((ctx.get(` 开头）。
+7. 文档措辞同步：`README.md` / `README.en.md`（宿主表删「包」列）/ `AGENTS.md` / `INSTALL.md` /
+   `docs/USAGE.md` 全部改成「宿主矩阵 + 两条包」，并写明「每版锁版包自 3.23.0 起退役」。
+   `tools/release.mjs` 的 INSTALL 文案跟着改。
+
+**怎么验的**
+
+```
+node tools/build-matrix.mjs      → 已删按版包目录 12 个 · 已清 _build 舞台 12 个 · MATRIX.json（12 版 · 43 文件）
+node test/matrix-build.mjs       → MATRIX-BUILD-OK（14 条 ok，含「按版锁版包零残留」）
+node test/host-compat.mjs        → HOST-COMPAT-OK（28 条契约与宿主 0.4.1-alpha.1 实物一致）
+node test/patch-yaml.mjs         → PATCH-YAML-OK（真解析：两块 preset + 常驻实例 + 探针互斥）
+node test/wiring.mjs             → WIRING-OK（六处咬合）
+node test/seams.mjs              → SEAMS-OK（8 条接缝）
+node test/docs-counts.mjs        → DOCS-COUNTS-OK
+node test/docs.mjs / docs-refs    → DOCS-OK / DOCS-REFS-OK
+node test/installed-parity.mjs   → PARITY-OK（仓库 ↔ 装态 ↔ tarball 三方一致）
+node tools/test-all.mjs          → TEST-ALL-OK（53 项 0 失败）
+```
+
+**注意**
+
+- 装态用**通用包**（`local-dsh-infinite-gen-n-3.23.0.tgz`，43 文件、无 `variants/`），不用 multi 包；
+  `test/installed-parity.mjs` 比的正是这个 tarball。
+- 已经装了旧按版包的机器：`engines.dsh` 是 `0.4.0-rc.1` 这类单版本串，宿主一升就被装载器判 unmet、
+  整层 disable（宿主照常启动、退出码 0，但侧栏盾牌与「破甲」预设一起消失，stderr 只有一行
+  `dsh: disabling profile plugin …`）。按 `README.md` §3.5 用通用包或 multi 包重铺一次即可。
+
+## 适配 DSH 0.4.0-rc.2 与 0.4.1-alpha.1（宿主线扩到 12 版）
+
+**背景**：npm 上 `@deepseek-ai/dsh` 的 `latest` 已到 **0.4.0-rc.2**（2026-12-29 发布），同批还有
+**0.4.1-alpha.1**（cordis `~4.3.1-alpha.1`）。本机桌面宿主仍是 0.4.0-rc.1，所以两版都得先在
+npm 宿主上真跑一遍再进清单。
+
+**做了什么**：
+
+- `matrix/hosts.json` 从 10 版扩到 **12 版**，两条都是 `line: 040`（与 rc.1 同一块 `cordis.patch.yml`，
+  `!!js` 探针按 `profileContext.runtimeVersion` 选分支，0.4.x 走 `preset-armor-040`）。
+- `bundle/package.json`：`dsh.compat.tested` 补 `0.4.0-rc.2` / `0.4.1-alpha.1`；`engines.dsh` 不动
+  （`>=0.3.0-alpha.1 <0.5.0`，两版都在范围内，上界仍是下一条宿主线）。
+- `test/engines-all.mjs` 的探测表补 `0.4.1-alpha.1` / `0.4.1`，保证「范围接受、下一条线拒绝」的断言覆盖新版本。
+- 重出 12 个按版包 + 多版本单包（12 变体）+ 通用包 + 外观包，文档里的版本数/变体数/tar 项数/包体积全部同步。
+
+**怎么验的**（不是看版本号猜）：
+
+```
+node tools/host-probe.mjs --only=0.4.0-rc.2     → ok 2026-12-29 · CORE 全在 · agent/request-finish=有 agentPresets=有 commands=有
+node tools/host-probe.mjs --only=0.4.1-alpha.1  → ok 2026-12-29 · CORE 全在（同上）
+```
+
+再用 npm 宿主真跑（独立 DSH_HOME + 独立 profile，不碰桌面装态）：
+
+```
+pnpm add @deepseek-ai/dsh@0.4.0-rc.2   → dsh 0.4.0-rc.2 · cordis ~4.3.0
+装本版按版包 → node <host>/lib/bin.js --profile rc2 --no-open --port 59541
+  /armor2/state  scope=local sectionPreset=True sectionGlobal=False promptBytes=39555
+  /armor2/verify ok=True 20/20
+pnpm add @deepseek-ai/dsh@0.4.1-alpha.1 → dsh 0.4.1-alpha.1 · cordis ~4.3.1-alpha.1
+  /armor2/state  scope=local sectionPreset=True sectionGlobal=False promptBytes=39555
+  /armor2/verify ok=True 20/20
+```
+
+两版都拿到 `verified: run`，所以 `matrix/hosts.json` 里目前是 **4 版 run**（0.4.0-alpha.1 / 0.4.0-rc.1 /
+0.4.0-rc.2 / 0.4.1-alpha.1）+ 8 版 static。
+
+**排查结论**（`0.4.0-rc.1 → 0.4.0-rc.2` 与 `→ 0.4.1-alpha.1` 的包表逐项对比）：
+
+- rc.1 → rc.2：`@deepseek-ai/dsh` 的依赖表 **95 → 95，零增零减**；契约标识（`llm/stream`、`agent/pre-step`、
+  `agent/request-finish`、`systemPrompt`、`webServer`、`agentPresets`、`commands`）在归属包里全部还在。
+  这是补丁级升级：我们的 8 个闸点（立场 context / `llm/stream` / `approval/request` /
+  `user-questions/request` / `subagent/start` / `agent/status` / 委派 pre-step / 身份抹除）一个都不需要改。
+- rc.2 → 0.4.1-alpha.1：**只多一个 `dsh-tool-cua`**（cordis 4.3.0 → 4.3.1-alpha.1）。新包是官方 cua 工具，
+  与本插件无交集；`user-questions/request` 上的 cua 代答闸照旧工作。
+- 未变但要注意：`0.5.0` 是 `engines.dsh` 的上界。0.5.0 一发布，本版会被装载器整层 disable，
+  届时必须按 `matrix/hosts.json` 重出（这条已写在 AGENTS §2）。
+
+**没验的**：桌面宿主的 0.4.0-rc.2 安装包尚未发布 / 未安装，所以「桌面壳 + 0.4.0-rc.2」这个组合没跑过；
+客户端两个槽位（侧栏盾牌、工作台四页）在两版上只验了 state/verify 这类主机侧证据，没有在浏览器里点开看渲染。
+
 ## v3.23.0 补 — 插件市场填 Git 地址能装了（仓库根补 manifest）
 
 **症状**：市场「添加插件」填 `https://github.com/jingzejingjiang/dsh-infinite-gen-n-030`，

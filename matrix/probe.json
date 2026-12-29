@@ -1,6 +1,6 @@
 {
   "$comment": "node tools/host-probe.mjs 生成。CORE 全部在归属包里出现过才算 ok；ok 的版本才允许 hosts.json 标 static。hosts 取自 matrix/hosts.json（不是历史并集）；registry 与 generatedAt 只在这一版结论变化时更新。",
-  "generatedAt": "2026-12-26T22:20:31.306Z",
+  "generatedAt": "2026-12-29T17:04:18.724Z",
   "registry": "https://registry.npmmirror.com",
   "hosts": [
     "0.3.0-alpha.1",
@@ -12,7 +12,9 @@
     "0.4.0-alpha.1",
     "0.4.0-alpha.2",
     "0.4.0-alpha.3",
-    "0.4.0-rc.1"
+    "0.4.0-rc.1",
+    "0.4.0-rc.2",
+    "0.4.1-alpha.1"
   ],
   "owner": {
     "llm/stream": "@deepseek-ai/dsh-llm",
@@ -298,6 +300,62 @@
         "@deepseek-ai/dsh-host-webserver": "0.4.0-rc.1",
         "@deepseek-ai/dsh-agent-preset-registry": "0.4.0-rc.1",
         "@deepseek-ai/dsh-commands": "0.4.0-rc.1"
+      },
+      "tokens": {
+        "llm/stream": 12,
+        "agent/pre-step": 1,
+        "systemPrompt": 6,
+        "webServer": 2,
+        "agent/request-finish": 1,
+        "agentPresets": 159,
+        "commands": 234
+      },
+      "missing": [],
+      "caps": {
+        "agent/request-finish": true,
+        "agentPresets": true,
+        "commands": true
+      }
+    },
+    {
+      "host": "0.4.0-rc.2",
+      "ok": true,
+      "hostPublishedAt": "2026-12-29T11:51:58.925Z",
+      "packages": {
+        "@deepseek-ai/dsh-llm": "0.4.0-rc.2",
+        "@deepseek-ai/dsh-agent-loop": "0.4.0-rc.2",
+        "@deepseek-ai/dsh-system-prompt": "0.4.0-rc.2",
+        "@deepseek-ai/dsh-host-webserver": "0.4.0-rc.2",
+        "@deepseek-ai/dsh-agent-preset-registry": "0.4.0-rc.2",
+        "@deepseek-ai/dsh-commands": "0.4.0-rc.2"
+      },
+      "tokens": {
+        "llm/stream": 12,
+        "agent/pre-step": 1,
+        "systemPrompt": 6,
+        "webServer": 2,
+        "agent/request-finish": 1,
+        "agentPresets": 159,
+        "commands": 234
+      },
+      "missing": [],
+      "caps": {
+        "agent/request-finish": true,
+        "agentPresets": true,
+        "commands": true
+      }
+    },
+    {
+      "host": "0.4.1-alpha.1",
+      "ok": true,
+      "hostPublishedAt": "2026-12-29T13:36:14.063Z",
+      "packages": {
+        "@deepseek-ai/dsh-llm": "0.4.1-alpha.1",
+        "@deepseek-ai/dsh-agent-loop": "0.4.1-alpha.1",
+        "@deepseek-ai/dsh-system-prompt": "0.4.1-alpha.1",
+        "@deepseek-ai/dsh-host-webserver": "0.4.1-alpha.1",
+        "@deepseek-ai/dsh-agent-preset-registry": "0.4.1-alpha.1",
+        "@deepseek-ai/dsh-commands": "0.4.1-alpha.1"
       },
       "tokens": {
         "llm/stream": 12,
