@@ -7,12 +7,8 @@ name: packages
 # 两包内容同源：都从 bundle/ 现拷，只有标识与正文封包相对路径不同。
 # 宿主层判据（seams / host-compat / seeds / engines-all 的实物比对）不在 CI 跑，见 docs/RUNNER.md。
 
+# 仅手动触发（workflow_dispatch）：避免合并/推送自动触发 CI 或覆盖发布 Release。
 on:
-  push:
-    branches: [main]
-    tags: ["v*"]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
