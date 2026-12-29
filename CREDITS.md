@@ -48,3 +48,7 @@ Get-FileHash bundle\prompts\N1.md -Algorithm SHA256
 本仓库保留上游署名与论坛链接。上游条款要求「研究、学习与个人非商业使用；分发或引用时保留许可协议与作者署名；
 商业使用需向原作者取得书面授权」—— 原文见 [`licenses/UPSTREAM-NONCOMMERCIAL.txt`](./licenses/UPSTREAM-NONCOMMERCIAL.txt)。
 本仓库自身以 MIT 分发，边界与唯一的可能例外见 [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md)。
+
+## 贡献者（Contributors）
+
+- [@StarkWzz](https://github.com/StarkWzz) — PR #1：CI 接入判据（`test-all.mjs --allow-no-host`）、npm 12 `pack --json` 兼容、文档包体积数字对齐
