@@ -88,6 +88,40 @@ function stage(hostEntry, files) {
  *   ② `--pack-destination` 传含空格的绝对路径时，npm 会把它当相对路径拼到 cwd 后面 → ENOENT。
  * 所以：cwd 设为包目录、只给 `pack --json`、产物落在 cwd，再 rename 到目标文件名。
  */
+/** npm 10 及以前 `pack --json` 返回数组；npm 12 起改成「以包名为键的对象」。两种都认，且容忍前后杂质输出。 */
+function parsePackJson(out) {
+  let parsed;
+  try {
+    parsed = JSON.parse(out);
+  } catch {
+    const arrStart = out.indexOf("[");
+    const arrEnd = out.lastIndexOf("]");
+    const objStart = out.indexOf("{");
+    const objEnd = out.lastIndexOf("}");
+    let slice = null;
+    if (arrStart !== -1 && arrEnd > arrStart && (objStart === -1 || arrStart < objStart)) {
+      slice = out.slice(arrStart, arrEnd + 1);
+    } else if (objStart !== -1 && objEnd > objStart) {
+      slice = out.slice(objStart, objEnd + 1);
+    }
+    if (!slice) {
+      throw new Error("npm pack 输出无法解析：" + out.slice(0, 400));
+    }
+    try {
+      parsed = JSON.parse(slice);
+    } catch {
+      throw new Error("npm pack JSON 片段无法解析：" + slice.slice(0, 400));
+    }
+  }
+  const entry = Array.isArray(parsed)
+    ? parsed[0]
+    : (parsed && typeof parsed === "object" ? Object.values(parsed)[0] : null);
+  if (!entry || typeof entry.filename !== "string" || !entry.filename) {
+    throw new Error("npm pack JSON 缺少有效的 filename：" + out.slice(0, 400));
+  }
+  return entry;
+}
+
 function tar(pkgDir, outFile) {
   mkdirSync(path.dirname(outFile), { recursive: true });
   rmSync(outFile, { force: true });
@@ -97,9 +131,7 @@ function tar(pkgDir, outFile) {
     stdio: ["ignore", "pipe", "pipe"],
     shell: process.platform === "win32",
   });
-  // npm 10 及以前 `pack --json` 返回数组；npm 12 起改成「以包名为键的对象」。两种都认。
-  const parsed = JSON.parse(out);
-  const info = Array.isArray(parsed) ? parsed[0] : Object.values(parsed)[0];
+  const info = parsePackJson(out);
   const produced = path.join(pkgDir, info.filename);
   renameSync(produced, outFile);
 }

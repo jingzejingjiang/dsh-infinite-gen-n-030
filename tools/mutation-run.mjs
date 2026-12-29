@@ -17,7 +17,7 @@
  *     该行标记「锚点未命中」，不算通过也不算失败（避免假结论）。
  */
 
-import { readFileSync, writeFileSync, existsSync, unlinkSync, mkdtempSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, unlinkSync, mkdtempSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { join } from "node:path";

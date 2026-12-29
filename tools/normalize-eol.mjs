@@ -16,7 +16,7 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const CHECK = process.argv.includes("--check");
 
 const EXTS = new Set([".js", ".mjs", ".json", ".md", ".yml", ".yaml", ".txt", ".svg", ".cjs"]);
-const SKIP_DIRS = new Set(["node_modules", "releases", ".git", "dist", "out"]);
+const SKIP_DIRS = new Set(["node_modules", "releases", ".git", "dist", "out", "_tmp", "_build"]);
 
 const files = [];
 const walk = (dir) => {

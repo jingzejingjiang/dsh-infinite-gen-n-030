@@ -31,13 +31,36 @@ const flag = (name) => argv.includes("--" + name);
 
 /* ---------- 定位 DSH 安装目录 ---------- */
 
-const NODE_REL = join("resources", "runtime", "primary-runtime", "dependencies", "node", "bin", "node.exe");
-const PNPM_REL = join("resources", "runtime", "primary-runtime", "dependencies", "pnpm", "bin", "pnpm.cjs");
+const NODE_BIN = process.platform === "win32" ? "node.exe" : "node";
+const PNPM_SUB = join("runtime", "primary-runtime", "dependencies", "pnpm", "bin", "pnpm.cjs");
+const NODE_SUB_PRIMARY = join("runtime", "primary-runtime", "dependencies", "node", "bin", NODE_BIN);
+const NODE_SUB_ALT = join("runtime", "primary-runtime", "dependencies", "node", "bin", process.platform === "win32" ? "node" : "node.exe");
+
+function resourcesDirOf(dir) {
+  for (const rel of [join("Contents", "Resources"), "resources", "Resources"]) {
+    const cand = join(dir, rel);
+    if (existsSync(cand)) return cand;
+  }
+  return process.platform === "darwin" ? join(dir, "Contents", "Resources") : join(dir, "resources");
+}
+
+function resolveBundledNode(resDir) {
+  const primary = join(resDir, NODE_SUB_PRIMARY);
+  if (existsSync(primary)) return primary;
+  const alt = join(resDir, NODE_SUB_ALT);
+  if (existsSync(alt)) return alt;
+  return primary;
+}
+
+const NODE_REL = join("resources", NODE_SUB_PRIMARY);
+const PNPM_REL = join("resources", PNPM_SUB);
 
 function looksLikeAppRoot(dir) {
   if (!dir) return false;
   try {
-    return statSync(dir).isDirectory() && existsSync(join(dir, NODE_REL)) && existsSync(join(dir, PNPM_REL));
+    if (!statSync(dir).isDirectory()) return false;
+    const resDir = resourcesDirOf(dir);
+    return existsSync(resolveBundledNode(resDir)) && existsSync(join(resDir, PNPM_SUB));
   } catch {
     return false;
   }
@@ -51,13 +74,23 @@ function candidateAppRoots() {
   for (const home of [opt("dsh-home"), process.env.DSH_HOME]) {
     if (home && home.trim()) out.push(dirname(resolve(home.trim())));
   }
-  const local = process.env.LOCALAPPDATA;
-  const pf = process.env.ProgramFiles;
-  const pf86 = process.env["ProgramFiles(x86)"];
   const names = ["DeepSeek Harness", "deepseek-harness", "DSH", "DeepSeekHarness"];
-  for (const base of [local && join(local, "Programs"), pf, pf86]) {
-    if (!base) continue;
-    for (const name of names) out.push(join(base, name));
+  if (process.platform === "win32") {
+    const local = process.env.LOCALAPPDATA;
+    const pf = process.env.ProgramFiles;
+    const pf86 = process.env["ProgramFiles(x86)"];
+    for (const base of [local && join(local, "Programs"), pf, pf86]) {
+      if (!base) continue;
+      for (const name of names) out.push(join(base, name));
+    }
+  } else if (process.platform === "darwin") {
+    for (const base of ["/Applications", join(homedir(), "Applications")]) {
+      for (const name of names) out.push(join(base, name + ".app"));
+    }
+  } else {
+    for (const base of ["/opt", "/usr/lib", join(homedir(), ".local", "share")]) {
+      for (const name of names) out.push(join(base, name));
+    }
   }
   return out;
 }
@@ -92,8 +125,9 @@ const linkMode = flag("link");
 const force = flag("force");
 const pkgName = JSON.parse(readFileSync(join(bundle, "package.json"), "utf8")).name;
 
-const nodeExe = join(appRoot, NODE_REL);
-const pnpmCli = join(appRoot, PNPM_REL);
+const appResDir = resourcesDirOf(appRoot);
+const nodeExe = resolveBundledNode(appResDir);
+const pnpmCli = join(appResDir, PNPM_SUB);
 const profileDir = join(dshHome, "profiles", profile);
 const manifestPath = join(profileDir, "package.json");
 
@@ -324,7 +358,7 @@ const packHosts = existsSync(join(vdir, "index.json"))
 const viaHostFlag = opt("host");
 const pinRequested = flag("pin-host") || process.env.DSH_PIN_HOST === "1";
 const explicit = viaHostFlag || process.env.DSH_HOST_VERSION || "";
-const detected = explicit ? "" : await detectHostVersion(profileDir, join(appRoot, "resources", "app.asar"));
+const detected = explicit ? "" : await detectHostVersion(profileDir, join(appResDir, "app.asar"));
 const want = explicit || detected || "";
 const wantFrom = viaHostFlag ? "--host" : process.env.DSH_HOST_VERSION ? "DSH_HOST_VERSION" : detectSource || "未识别";
 

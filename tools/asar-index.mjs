@@ -45,6 +45,14 @@ export function hostAsarCandidates() {
   if (process.env["ProgramFiles(x86)"]) {
     add(join(process.env["ProgramFiles(x86)"], "DeepSeek Harness", "resources", "app.asar"));
   }
+  if (process.platform === "darwin") {
+    add("/Applications/DeepSeek Harness.app/Contents/Resources/app.asar");
+    add(join(homedir(), "Applications", "DeepSeek Harness.app", "Contents", "Resources", "app.asar"));
+  } else if (process.platform === "linux") {
+    add("/opt/DeepSeek Harness/resources/app.asar");
+    add("/opt/deepseek-harness/resources/app.asar");
+    add("/usr/lib/deepseek-harness/resources/app.asar");
+  }
   // 便携/重定位安装：数据目录与版本目录并排（<安装根>/DSH-data/dsh-home ↔ <安装根>/deepseek/resources/app.asar）
   if (process.env.DSH_HOME) add(join(process.env.DSH_HOME, "..", "..", "deepseek", "resources", "app.asar"));
   add(join(homedir(), ".dsh", "resources", "app.asar"));

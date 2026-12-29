@@ -63,7 +63,8 @@ async function fetchJson(url) {
 }
 
 function sh(cmd, args, cwd) {
-  return execFileSync(cmd, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], shell: process.platform === "win32" });
+  const useShell = process.platform === "win32" && /\.(cmd|bat)$/i.test(cmd);
+  return execFileSync(cmd, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], shell: useShell });
 }
 function walk(dir, out = []) {
   for (const n of readdirSync(dir)) {
@@ -111,7 +112,8 @@ async function ensurePkg(pkg, version) {
   if (existsSync(inner)) return inner;
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  sh("npm.cmd", ["pack", pkg + "@" + version, "--json"], dir);
+  const npmCmd = process.platform === "win32" ? "npm.cmd" : "npm";
+  sh(npmCmd, ["pack", pkg + "@" + version, "--json"], dir);
   const tgz = readdirSync(dir).find((n) => n.endsWith(".tgz"));
   if (!tgz) throw new Error("npm pack 无产物：" + pkg + "@" + version);
   sh("tar", ["-xzf", tgz], dir);

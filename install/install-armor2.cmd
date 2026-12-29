@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 setlocal
 rem 无限N代 2.0（DSH 0.3.0）安装器包装：拖到命令行或双击均可。
 rem 用法：install-armor2.cmd [--app "DSH 安装目录"] [--profile desktop] [--link]

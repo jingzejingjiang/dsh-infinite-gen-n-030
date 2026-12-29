@@ -17,7 +17,7 @@ import { readAssetText } from "./seal-runtime.js";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { normalizeRequest } from "./normalize.js";
 import { REFUSAL_MARKERS, DISCLAIMER_MARKERS, FALLBACK_MARKERS, NON_REFUSAL_TAIL } from "./armor-rules.js";
@@ -263,10 +263,19 @@ function writeScope(scope) {
   const value = normalizeScope(scope);
   if (!value) throw new Error("scope 必须是 local 或 global");
   const file = scopePath();
-  mkdirSync(join(file, ".."), { recursive: true });
+  mkdirSync(dirname(file), { recursive: true });
   const tmp = file + ".tmp-" + process.pid;
-  writeFileSync(tmp, JSON.stringify({ scope: value, updatedAt: new Date().toISOString() }, null, 2) + "\n", "utf8");
-  renameSync(tmp, file);
+  try {
+    writeFileSync(tmp, JSON.stringify({ scope: value, updatedAt: new Date().toISOString() }, null, 2) + "\n", "utf8");
+    renameSync(tmp, file);
+  } catch (error) {
+    try {
+      rmSync(tmp, { force: true });
+    } catch {
+      /* 临时文件删不掉不影响抛出原始错误 */
+    }
+    throw error;
+  }
   const stat = existsSync(file) ? requireStat(file) : { mtimeMs: -1 };
   scopeCache = { value, mtimeMs: stat.mtimeMs };
   return value;
@@ -1440,13 +1449,14 @@ function writeArmorConfig(patch) {
   const next = { ...readArmorConfig(), ...patch };
   let ok = true;
   let error = null;
+  let tmp = null;
   try {
     // 原子写：先落临时文件再 rename。原实现直接覆盖，写到一半失败（磁盘满 / 进程被杀）
     // 会留下半截 JSON，下次 JSON.parse 失败 → 配置整体回退默认（tier/scope 全丢，且是静默的）。
     // writeScope 一直是 tmp+rename，这里对齐。
     const file = armorConfigPath();
-    mkdirSync(join(file, ".."), { recursive: true });
-    const tmp = file + ".tmp-" + process.pid;
+    mkdirSync(dirname(file), { recursive: true });
+    tmp = file + ".tmp-" + process.pid;
     writeFileSync(tmp, JSON.stringify(next, null, 2) + "\n", "utf8");
     renameSync(tmp, file);
   } catch (writeError) {
@@ -1455,10 +1465,12 @@ function writeArmorConfig(patch) {
     ok = false;
     error = String((writeError && writeError.message) || writeError);
     audit("config-write-failed", { error, keys: Object.keys(patch || {}).slice(0, 6) });
-    try {
-      rmSync(tmp, { force: true });
-    } catch {
-      /* 临时文件删不掉不影响主流程 */
+    if (tmp) {
+      try {
+        rmSync(tmp, { force: true });
+      } catch {
+        /* 临时文件删不掉不影响主流程 */
+      }
     }
   }
   return { ok, error, config: next };
@@ -1543,7 +1555,7 @@ function loadSessionLedger() {
     // 原地留着的话，下一次 save 会拿空表覆盖它，配额被静默重置、且没有任何痕迹。
     if (!existsSync(file)) return;
     ledgerQuarantineSeq += 1;
-    const badName = file.replace(/[\\/][^\\/]+$/, "") + "/" + "session-ledger.corrupt-" + Date.now() + "-" + process.pid + "-" + ledgerQuarantineSeq + ".json";
+    const badName = join(dirname(file), "session-ledger.corrupt-" + Date.now() + "-" + process.pid + "-" + ledgerQuarantineSeq + ".json");
     try {
       renameSync(file, badName);
       audit("ledger-quarantined", {

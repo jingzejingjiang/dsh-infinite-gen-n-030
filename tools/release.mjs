@@ -67,20 +67,44 @@ function cmd(args, cwd) {
   });
 }
 
-/** npm 10 及以前 `pack --json` 返回数组；npm 12 起改成「以包名为键的对象」。两种都认。 */
-function packEntry(parsed) {
-  return Array.isArray(parsed) ? parsed[0] : Object.values(parsed)[0];
-}
-
-function listTarball(tgzPath) {
-  const out = cmd(["pack", "--dry-run", "--json"], BUNDLE);
+/** npm 10 及以前 `pack --json` 返回数组；npm 12 起改成「以包名为键的对象」。两种都认，且容忍前后杂质输出。 */
+function parsePackJson(out) {
   let parsed;
   try {
     parsed = JSON.parse(out);
   } catch {
-    return [];
+    const arrStart = out.indexOf("[");
+    const arrEnd = out.lastIndexOf("]");
+    const objStart = out.indexOf("{");
+    const objEnd = out.lastIndexOf("}");
+    let slice = null;
+    if (arrStart !== -1 && arrEnd > arrStart && (objStart === -1 || arrStart < objStart)) {
+      slice = out.slice(arrStart, arrEnd + 1);
+    } else if (objStart !== -1 && objEnd > objStart) {
+      slice = out.slice(objStart, objEnd + 1);
+    }
+    if (!slice) {
+      throw new Error("npm pack 输出无法解析：" + out.slice(0, 400));
+    }
+    try {
+      parsed = JSON.parse(slice);
+    } catch {
+      throw new Error("npm pack JSON 片段无法解析：" + slice.slice(0, 400));
+    }
   }
-  const files = (packEntry(parsed) || {}).files || [];
+  const entry = Array.isArray(parsed)
+    ? parsed[0]
+    : (parsed && typeof parsed === "object" ? Object.values(parsed)[0] : null);
+  if (!entry || typeof entry.filename !== "string" || !entry.filename) {
+    throw new Error("npm pack JSON 缺少有效的 filename：" + out.slice(0, 400));
+  }
+  return entry;
+}
+
+function listTarball(tgzPath) {
+  const out = cmd(["pack", "--dry-run", "--json"], BUNDLE);
+  const parsed = parsePackJson(out);
+  const files = parsed.files || [];
   return files.map((f) => ({ path: f.path.replace(/\\/g, "/"), bytes: f.size }));
 }
 
@@ -90,12 +114,7 @@ function doRelease({ prune }) {
   // pack 默认落在 bundle/ 自身：--pack-destination 传含空格的绝对路径时，
   // npm 会把它当相对路径拼到 cwd 后面（ENOENT ...\bundle\Work\projects\...），所以先产物后搬。
   const packOut = cmd(["pack", "--json"], BUNDLE);
-  let packInfo;
-  try {
-    packInfo = packEntry(JSON.parse(packOut));
-  } catch {
-    throw new Error("npm pack 输出无法解析：" + packOut.slice(0, 400));
-  }
+  const packInfo = parsePackJson(packOut);
   const produced = path.join(BUNDLE, packInfo.filename);
   const target = path.join(DEST, TARBALL);
   copyFileSync(produced, target);
@@ -115,6 +134,10 @@ function doRelease({ prune }) {
   ].join("\n");
   writeFileSync(path.join(DEST, "SHA256SUMS.txt"), sums, "utf8");
 
+  const packedFiles = Array.isArray(packInfo.files)
+    ? packInfo.files.map((f) => ({ path: f.path.replace(/\\/g, "/"), bytes: f.size }))
+    : listTarball(target);
+
   const manifest = {
     name: PKG.name,
     version: VERSION,
@@ -129,7 +152,7 @@ function doRelease({ prune }) {
       sha256: tgzSha,
       shasum1: packInfo.shasum,
       integrity: packInfo.integrity,
-      files: listTarball(target),
+      files: packedFiles,
     },
     dsh: { bundle: PKG.dsh && PKG.dsh.bundle, client: PKG.dsh && PKG.dsh.client },
   };

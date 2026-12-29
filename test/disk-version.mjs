@@ -43,13 +43,20 @@ const assert = (cond, msg) => {
 /** 把 bundle 复制到临时目录并按需改 package.json，然后导入那份副本。 */
 async function loadWith(mutate) {
   const dir = mkdtempSync(join(tmpdir(), "armor2-diskver-"));
-  cpSync(BUNDLE, dir, { recursive: true });
-  const pkg = join(dir, "package.json");
+  const sub = join(dir, "pkg");
+  cpSync(BUNDLE, sub, { recursive: true });
+  const pkg = join(sub, "package.json");
   const before = readFileSync(pkg, "utf8");
   const after = mutate(before, pkg);
-  if (after === null) rmSync(pkg, { force: true });
-  else if (after !== undefined) writeFileSync(pkg, after, "utf8");
-  const mod = await import(pathToFileURL(join(dir, "index.js")).href + "?dv=" + Date.now() + Math.random());
+  if (after === null) {
+    // 删掉 pkg/package.json 后，Node 需要祖先目录声明 "type":"module" 才能把 pkg/index.js 当 ESM 载入；
+    // diskVersion() 只读 import.meta.url 同级 ./package.json，所以依然命中“文件缺失”。
+    writeFileSync(join(dir, "package.json"), '{"type":"module"}\n', "utf8");
+    rmSync(pkg, { force: true });
+  } else if (after !== undefined) {
+    writeFileSync(pkg, after, "utf8");
+  }
+  const mod = await import(pathToFileURL(join(sub, "index.js")).href + "?dv=" + Date.now() + Math.random());
   return { mod, dir, before };
 }
 
