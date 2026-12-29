@@ -67,6 +67,11 @@ function cmd(args, cwd) {
   });
 }
 
+/** npm 10 及以前 `pack --json` 返回数组；npm 12 起改成「以包名为键的对象」。两种都认。 */
+function packEntry(parsed) {
+  return Array.isArray(parsed) ? parsed[0] : Object.values(parsed)[0];
+}
+
 function listTarball(tgzPath) {
   const out = cmd(["pack", "--dry-run", "--json"], BUNDLE);
   let parsed;
@@ -75,7 +80,7 @@ function listTarball(tgzPath) {
   } catch {
     return [];
   }
-  const files = (parsed[0] && parsed[0].files) || [];
+  const files = (packEntry(parsed) || {}).files || [];
   return files.map((f) => ({ path: f.path.replace(/\\/g, "/"), bytes: f.size }));
 }
 
@@ -87,7 +92,7 @@ function doRelease({ prune }) {
   const packOut = cmd(["pack", "--json"], BUNDLE);
   let packInfo;
   try {
-    packInfo = JSON.parse(packOut)[0];
+    packInfo = packEntry(JSON.parse(packOut));
   } catch {
     throw new Error("npm pack 输出无法解析：" + packOut.slice(0, 400));
   }
