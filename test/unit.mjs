@@ -298,6 +298,12 @@ await step("reanchor 第 N 步才追加", async () => {
   const s2 = await anchors[1][1]({ agent: { id: "r1" } }, async () => d);
   assert.equal(s2.messages.length, 2, "第 2 步应加锚");
   assert.ok(s2.messages[1].content[0].text.includes("破甲模式已开启"));
+  assert.ok(typeof s2.messages[1].id === "string" && s2.messages[1].id.startsWith("armor2-reanchor-"), "reanchor 消息必须带 id");
+  assert.deepEqual(
+    s2.messages[1].source,
+    { kind: "armor2-notice", form: "notice", summary: "armor2-reanchor" },
+    "reanchor 消息必须带 source.kind，避免宿主读 undefined.kind 整轮失败",
+  );
 });
 reCtx.disposeAll();
 

@@ -35,6 +35,15 @@ for (const name of files) {
   lines.forEach((line, i) => {
     if (/\.(unshift|push)\(\s*\{\s*role\s*:/.test(line)) problems.push(name + ":" + (i + 1) + " 往消息数组塞裸对象：" + line.trim().slice(0, 120));
   });
+  // 同样挡住任何构造的 role: "user" 消息对象缺少 source（宿主读 message.source.kind 无空判断）
+  lines.forEach((line, i) => {
+    if (/\/\/|\*/.test(line.split("role")[0])) return;
+    if (!/role\s*:\s*["']user["']/.test(line)) return;
+    const window = lines.slice(i, i + 16).join("\n");
+    if (!/source\s*:\s*\{\s*kind\s*:/.test(window)) {
+      problems.push(name + ":" + (i + 1) + " 构造的 user 消息缺 source.kind：" + line.trim().slice(0, 120));
+    }
+  });
 }
 
 if (problems.length) {

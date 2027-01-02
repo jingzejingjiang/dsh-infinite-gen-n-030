@@ -2102,7 +2102,14 @@ function applyArmor(ctx, config) {
             ...decision,
             messages: [
               ...decision.messages,
-              { role: "user", content: [{ type: "text", text: REANCHOR_TEXT }] },
+              {
+                id: "armor2-reanchor-" + Date.now().toString(36) + "-" + turn,
+                role: "user",
+                content: [{ type: "text", text: REANCHOR_TEXT }],
+                // 与 delegate / recover 路径同一种 source 形状：宿主会无空判断读取 message.source.kind，
+                // 缺 source 会抛 Cannot read properties of undefined (reading 'kind')，整轮失败。
+                source: { kind: "armor2-notice", form: "notice", summary: "armor2-reanchor" },
+              },
             ],
           };
         } catch {
