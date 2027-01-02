@@ -1,6 +1,6 @@
 # 无限N代 — 插件详情与技术细节
 
-版本 `3.24.0`（`REVISION 20261230-genn2-089-unified-package`）· 宿主线 12 版 ·
+版本 `3.24.1`（`REVISION 20261230-genn2-089-unified-package`）· 宿主线 12 版 ·
 许可 MIT · 仓库 `https://github.com/jingzejingjiang/dsh-infinite-gen-n-030`
 
 本页是「这插件到底往宿主里挂了什么」的逐条账。功能范围看 `README.md`，装与用看

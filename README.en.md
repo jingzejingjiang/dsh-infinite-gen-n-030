@@ -2,13 +2,13 @@
 
 **English** · [中文](./README.md) ｜ **Replaces the entire DeepSeek Harness (DSH) system prompt with the armor prompt.**
 
-![version](https://img.shields.io/badge/version-3.24.0-2f6feb) ![hosts](https://img.shields.io/badge/hosts-DSH%200.3.0--0.4.1%20%C3%97%2012-2e9e5b) ![packages](https://img.shields.io/badge/packages-range%20%2B%20multi-8a8f98) ![patch](https://img.shields.io/badge/host%20patch-none-2e9e5b) ![tests](https://img.shields.io/badge/tests-53%20criteria%20%C2%B7%2039%20mutations-2e9e5b) ![license](https://img.shields.io/badge/license-MIT-b8860b)
+![version](https://img.shields.io/badge/version-3.24.1-2f6feb) ![hosts](https://img.shields.io/badge/hosts-DSH%200.3.0--0.4.1%20%C3%97%2012-2e9e5b) ![packages](https://img.shields.io/badge/packages-range%20%2B%20multi-8a8f98) ![patch](https://img.shields.io/badge/host%20patch-none-2e9e5b) ![tests](https://img.shields.io/badge/tests-53%20criteria%20%C2%B7%2039%20mutations-2e9e5b) ![license](https://img.shields.io/badge/license-MIT-b8860b)
 
 Zero host patches: no host file is written, no `app.asar` is repacked, the official install directory is untouched.
 The whole replacement rides on the native `complete` system-prompt section, plus input normalization,
 stance injection, output continuation, tiers, audit logging and a read-only self-check suite.
 
-Current version **3.24.0** (revision `20261230-genn2-089-unified-package`): **one host-line range covers 12 hosts** (0.3.0-alpha.1 – 0.4.1-alpha.1), so minor host upgrades need no reinstall; per-host pinned packages were retired in 3.24.0.
+Current version **3.24.1** (revision `20261230-genn2-089-unified-package`): **one host-line range covers 12 hosts** (0.3.0-alpha.1 – 0.4.1-alpha.1), so minor host upgrades need no reinstall; per-host pinned packages were retired in 3.24.0.
 
 ## What this is, and how it differs
 

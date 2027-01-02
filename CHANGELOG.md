@@ -1,5 +1,10 @@
 # 更新日志
 
+## 3.24.1 — 修复多轮重锚注入消息缺少 source.kind 导致整轮运行失败
+
+- **修复（`bundle/index.js`）**：多轮重锚 `reanchor` 的 `agent/pre-step` 监听器此前注入裸对象 `{ role: "user", content: [{ type: "text", text: REANCHOR_TEXT }] }`，缺少 `id` 与 `source`；宿主无空判断读取 `message.source.kind` 时会抛出 `Cannot read properties of undefined (reading 'kind')`，导致整轮运行失败。现已补齐 `id`（`armor2-reanchor-...`）与 `source: { kind: "armor2-notice", form: "notice", summary: "armor2-reanchor" }`，与 `delegate` / `recover` 路径保持一致（commit `8856da4`）。
+- **回归测试**：`test/unit.mjs` 补充 `reanchor` 消息 `id` 与 `source` 断言；`test/no-bare-system.mjs` 补充拦截构造的 `role: "user"` 消息缺少 `source: { kind: ... }`。
+
 ## 3.24.0 — 版本号自迭代 + 交付包统一 + 取消 tag 双轨
 
 **版本号改回自己迭代**：不再让 tag 去追官方宿主版本号。3.23.0 期间试过双 tag

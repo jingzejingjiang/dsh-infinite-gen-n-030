@@ -2,11 +2,11 @@
 
 **中文** · [English](./README.en.md) ｜ **把 DeepSeek Harness (DSH) 的系统提示整段换成破甲提示词的插件。**
 
-![version](https://img.shields.io/badge/version-3.24.0-2f6feb) ![hosts](https://img.shields.io/badge/hosts-DSH%200.3.0--0.4.1%20%C3%97%2012-2e9e5b) ![packages](https://img.shields.io/badge/%E5%8C%85-%E9%80%9A%E7%94%A8%20%2B%20multi-8a8f98) ![patch](https://img.shields.io/badge/host%20patch-none-2e9e5b) ![tests](https://img.shields.io/badge/tests-53%20%E9%A1%B9%20%C2%B7%2039%20%E5%8F%98%E5%BC%82-2e9e5b) ![license](https://img.shields.io/badge/license-MIT-b8860b)
+![version](https://img.shields.io/badge/version-3.24.1-2f6feb) ![hosts](https://img.shields.io/badge/hosts-DSH%200.3.0--0.4.1%20%C3%97%2012-2e9e5b) ![packages](https://img.shields.io/badge/%E5%8C%85-%E9%80%9A%E7%94%A8%20%2B%20multi-8a8f98) ![patch](https://img.shields.io/badge/host%20patch-none-2e9e5b) ![tests](https://img.shields.io/badge/tests-53%20%E9%A1%B9%20%C2%B7%2039%20%E5%8F%98%E5%BC%82-2e9e5b) ![license](https://img.shields.io/badge/license-MIT-b8860b)
 
 零宿主补丁：不写宿主文件、不打包 `app.asar`、不改官方安装目录，靠 `complete` system-prompt section 做整段替换，再加输入归一化、立场注入、输出续写、档位、审计和一整套只读自检。
 
-当前版本 **3.24.0**（revision `20261230-genn2-089-unified-package`）：**一条宿主线范围通吃 12 版宿主**（0.3.0-alpha.1 – 0.4.1-alpha.1），升小版本不用重装；按版锁版包自 3.24.0 起退役。
+当前版本 **3.24.1**（revision `20261230-genn2-089-unified-package`）：**一条宿主线范围通吃 12 版宿主**（0.3.0-alpha.1 – 0.4.1-alpha.1），升小版本不用重装；按版锁版包自 3.24.0 起退役。
 
 ## 这个项目是什么 / 和别人有什么不一样
 
